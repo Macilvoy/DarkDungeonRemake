@@ -76,12 +76,13 @@ local function recovery_candidates(self)
     local building=self.building
     local rule=recovery_rules[building]
     if not rule then return result end
+    local occupied=recovery.occupied(self.profile,building)
     for _,c in ipairs(self.profile.company.roster) do
         local eligible=false
         if c.alive then
             if c.recovery then
                 eligible=c.recovery.building==building
-            elseif not c.busy then
+            elseif not c.busy and not occupied then
                 eligible=recovery.needs(c,building)
             end
         end
