@@ -1,3 +1,4 @@
+local L=require("systems.localization")
 local recovery=require("services.recovery_service")
 local recovery_rules=require("data.recovery_rules")
 local carousel = require("systems.carousel")
@@ -12,7 +13,7 @@ local definitions = {
     afflictions = require("data.afflictions").definitions
 }
 local buildings = {"Sanitarium","Tavern","Chapel","Blacksmith","Guild","Graveyard","Stagecoach","Nomad Wagon","Market","Town Hall","Inn"}
-local modes = {"Solo","Random party","Invited party"}
+local modes = {L.t("ui.solo"),L.t("ui.random_party"),L.t("ui.invited_party")}
 local render
 local function selected(self)
     for _, c in ipairs(self.profile.company.roster) do
@@ -24,7 +25,7 @@ local function choose(self, c)
     local old = company.selected_character_id
     company.selected_character_id = c and c.id or nil
     local ok = save.save(self.profile)
-    if not ok then company.selected_character_id = old; self.notice = "Save failed. Try again." end
+    if not ok then company.selected_character_id = old; self.notice = L.t("ui.save_failed_try_again") end
     return ok
 end
 local function box(self,x,y,w,h,color)
@@ -61,7 +62,7 @@ local function conditions(self,c,y)
         local names={}
         for _, id in ipairs(c[category] or {}) do
             local d=definitions[category][id]
-            if d then names[#names+1]=d.name end
+            if d then names[#names+1]=L.content(d.name) end
         end
         if #names>0 then
             local target=category=="injuries" and "Sanitarium" or "Tavern"
@@ -100,13 +101,13 @@ end
 local function character(self,c,show_conditions)
     local first=#self.nodes+1
     local s=stats.calculate(c)
-    label(self,540,1550,c.name.."  |  "..classes.definitions[c.class].name.."  Lv."..c.level,1.6)
-    label(self,540,1460,"HP "..c.survival.health.."/"..s.max_health.."   Mind "..c.survival.mind.."/"..s.max_mind)
-    if c.recovery then label(self,540,1620,c.recovery.building.." | Recovering",1.2) end
-    label(self,540,1390,"Stress "..c.survival.stress.."   Hunger "..c.survival.hunger)
-    label(self,540,1320,"ATK "..s.attack.."   DEF "..s.defense.."   SPD "..s.speed)
+    label(self,540,1550,c.name.."  |  "..L.content(classes.definitions[c.class].name)..L.t("ui.lv")..c.level,1.6)
+    label(self,540,1460,L.t("ui.hp")..c.survival.health.."/"..s.max_health..L.t("ui.mind")..c.survival.mind.."/"..s.max_mind)
+    if c.recovery then label(self,540,1620,L.building(c.recovery.building)..L.t("ui.recovering"),1.2) end
+    label(self,540,1390,L.t("ui.stress")..c.survival.stress..L.t("ui.hunger")..c.survival.hunger)
+    label(self,540,1320,L.t("ui.atk")..s.attack..L.t("ui.def")..s.defense..L.t("ui.spd")..s.speed)
     box(self,540,950,900,650,vmath.vector4(.09,.08,.07,1))
-    label(self,540,950,classes.definitions[c.class].name,2.2)
+    label(self,540,950,L.content(classes.definitions[c.class].name),2.2)
     if show_conditions ~= false then conditions(self,c,570) end
     self.slide_first=first
 end
@@ -123,25 +124,25 @@ render=function(self)
     self.timer_label=nil;self.timer_id=nil
     self.nodes={};self.buttons={};self.slide_first=nil;self.slide_last=nil;self.slide_group=nil
     box(self,540,960,1080,1920,vmath.vector4(.055,.05,.045,1))
-    local title=({hub="Company Refuge",town="Town",roster="Company roster",building=self.building,dungeon="Choose expedition"})[self.page]
+    local title=({hub=L.t("ui.company_refuge"),town=L.t("ui.town"),roster=L.t("ui.company_roster"),building=self.building,dungeon=L.t("ui.choose_expedition")})[self.page]
     label(self,540,1820,title or "",2.1)
-    label(self,540,1730,"Gold: "..self.profile.company.gold)
+    label(self,540,1730,L.t("ui.gold")..self.profile.company.gold)
     if self.page=="hub" then
         local c=selected(self)
         if c then character(self,c) else
-            box(self,540,950,900,650,panel);label(self,540,950,"Empty table",2)
+            box(self,540,950,900,650,panel);label(self,540,950,L.t("ui.empty_table"),2)
         end
         button(self,540,245,720,80,modes[self.mode],function() self.mode=self.mode%#modes+1;render(self) end)
-        button(self,540,135,900,100,c and "START EXPEDITION" or "NO AVAILABLE ADVENTURER",function()
+        button(self,540,135,900,100,c and L.t("ui.start_expedition") or L.t("ui.no_available_adventurer"),function()
             if not selected(self) then return end
-            if self.mode==1 then page(self,"dungeon") else self.notice="Multiplayer not implemented yet";render(self) end
+            if self.mode==1 then page(self,"dungeon") else self.notice=L.t("ui.multiplayer_not_implemented_yet");render(self) end
         end)
     elseif self.page=="town" then
         for i,name in ipairs(buildings) do
             local target=name
             local x=(i%2==1) and 280 or 800
             local y=1510-math.floor((i-1)/2)*205
-            button(self,x,y,470,165,target,function() self.building=target;page(self,"building") end)
+            button(self,x,y,470,165,L.building(target),function() self.building=target;page(self,"building") end)
         end
     elseif self.page=="roster" then
         local roster=self.profile.company.roster
@@ -150,23 +151,23 @@ render=function(self)
         if c then
             character(self,c)
             self.slide_last=#self.nodes
-            button(self,540,250,900,90,c.alive and not c.busy and "SELECT ADVENTURER" or "UNAVAILABLE",function()
+            button(self,540,250,900,90,c.alive and not c.busy and L.t("ui.select_adventurer") or L.t("ui.unavailable"),function()
                 if c.alive and not c.busy and choose(self,c) then page(self,"hub") else render(self) end
             end)
             if c.alive and not c.busy then
-                button(self,540,145,650,72,"DISMISS",function()
+                button(self,540,145,650,72,L.t("ui.dismiss"),function()
                     self.dismiss_id=c.id
                     render(self)
                 end)
             end
-        else label(self,540,950,"No recruited adventurers") end
+        else label(self,540,950,L.t("ui.no_recruited_adventurers")) end
     elseif self.page=="building" then
         if self.building=="Stagecoach" and self.profile.company.economy_initialized then
             local list=self.profile.company.recruit_candidates
             self.recruit_index=math.max(1,math.min(self.recruit_index or 1,#list))
             local c=list[self.recruit_index]
             local rank=company.rank(self.profile)
-            label(self,540,1640,"Roster "..company.living(self.profile).."/"..rank.capacity)
+            label(self,540,1640,L.t("ui.roster")..company.living(self.profile).."/"..rank.capacity)
             if c then
                 character(self,c,false)
                 local y=570
@@ -174,15 +175,15 @@ render=function(self)
                     local names={}
                     for _,id in ipairs(c[category] or {}) do
                         local d=definitions[category][id]
-                        if d then names[#names+1]=d.name end
+                        if d then names[#names+1]=L.content(d.name) end
                     end
                     if #names>0 then label(self,540,y,table.concat(names," / "),1.1);y=y-75 end
                 end
                 self.slide_last=#self.nodes
                 local price=company.price(self.profile)
-                button(self,540,245,900,90,price==0 and "RECRUIT FREE" or "RECRUIT - "..price.." GOLD",function()
+                button(self,540,245,900,90,price==0 and L.t("ui.recruit_free") or L.t("ui.recruit")..price..L.t("ui.gold"),function()
                     local ok,err=company.recruit(self.profile,c.id)
-                    self.notice=ok and "Adventurer recruited" or err
+                    self.notice=ok and L.t("ui.adventurer_recruited") or L.t(err)
                     render(self)
                 end)
             end
@@ -194,9 +195,9 @@ render=function(self)
             local c=roster[self.recovery_index]
             if c then
                 self.slide_first=#self.nodes+1
-                label(self,540,1550,c.name.." | "..classes.definitions[c.class].name,1.6)
+                label(self,540,1550,c.name.." | "..L.content(classes.definitions[c.class].name),1.6)
                 box(self,540,1130,900,580,vmath.vector4(.09,.08,.07,1))
-                label(self,540,1130,classes.definitions[c.class].name,2.2)
+                label(self,540,1130,L.content(classes.definitions[c.class].name),2.2)
                 local eligible=true
                 if building=="Sanitarium" then
                     local y=790
@@ -204,65 +205,65 @@ render=function(self)
                     for _,id in ipairs(c.injuries or {}) do
                         local injury=definitions.injuries[id]
                         if injury then
-                            label(self,540,y,injury.name..(injury.treatable and "" or " (permanent)"),1.3)
+                            label(self,540,y,L.content(injury.name)..(injury.treatable and "" or " (permanent)"),1.3)
                             y=y-65
                             if injury.treatable then treatable=true end
                         end
                     end
-                    if not treatable then label(self,540,y,"No treatable injuries",1.3) end
+                    if not treatable then label(self,540,y,L.t("ui.no_treatable_injuries"),1.3) end
                     eligible=treatable
                 elseif building=="Inn" then
-                    label(self,540,790,"Level "..c.level,1.7)
-                    label(self,540,710,"Unrealized XP: "..c.experience,1.5)
-                    label(self,540,640,"Levels available: "..math.floor(c.experience/rule.experience_per_level),1.4)
+                    label(self,540,790,L.t("ui.level")..c.level,1.7)
+                    label(self,540,710,L.t("ui.unrealized_xp")..c.experience,1.5)
+                    label(self,540,640,L.t("ui.levels_available")..math.floor(c.experience/rule.experience_per_level),1.4)
                     eligible=c.experience>=rule.experience_per_level
                 else
-                    label(self,540,790,"Stress: "..c.survival.stress,1.8)
-                    label(self,540,710,"After treatment: "..math.max(0,c.survival.stress-rule.stress),1.5)
+                    label(self,540,790,L.t("ui.stress")..c.survival.stress,1.8)
+                    label(self,540,710,L.t("ui.after_treatment")..math.max(0,c.survival.stress-rule.stress),1.5)
                     eligible=c.survival.stress>0
                 end
                 self.slide_last=#self.nodes
-                local description=({Sanitarium="Treat recoverable injuries",Tavern="Relieve stress",Chapel="Relieve stress",Inn="Rest and realize experience"})[self.building]
+                local description=({Sanitarium=L.t("ui.treat_recoverable_injuries"),Tavern=L.t("ui.relieve_stress"),Chapel=L.t("ui.relieve_stress"),Inn=L.t("ui.rest_and_realize_experience")})[self.building]
                 label(self,540,490,description)
-                label(self,540,420,"Duration: "..math.floor(rule.duration/60).." min")
+                label(self,540,420,L.t("ui.duration")..math.floor(rule.duration/60).." min")
                 if c.recovery then
-                    label(self,540,245,"Recovering at "..c.recovery.building)
+                    label(self,540,245,L.t("ui.recovering_at")..L.building(c.recovery.building))
                     self.timer_label=label(self,540,175,"",1.3)
                     gui.set_text(self.timer_label,math.max(0,c.recovery.ends_at-os.time()).."s remaining")
                     self.timer_id=c.id
                 elseif not eligible then
-                    label(self,540,245,building=="Inn" and "Not enough unrealized XP" or (building=="Sanitarium" and "No treatment needed" or "No stress to relieve"))
+                    label(self,540,245,building=="Inn" and L.t("ui.not_enough_unrealized_xp") or (building=="Sanitarium" and L.t("ui.no_treatment_needed") or L.t("ui.no_stress_to_relieve")))
                 elseif c.alive and not c.busy then
                     local character_id=c.id
-                    button(self,540,245,900,90,"BEGIN - "..rule.price.." GOLD",function()
+                    button(self,540,245,900,90,L.t("ui.begin")..rule.price..L.t("ui.gold"),function()
                         local ok,err=recovery.start(self.profile,character_id,building,os.time())
-                        self.notice=ok and "Recovery started" or tostring(err)
+                        self.notice=ok and L.t("ui.recovery_started") or L.t(tostring(err))
                         render(self)
                     end)
-                else label(self,540,245,"Unavailable") end
-            else label(self,540,950,"No adventurers need this service",1.4) end
+                else label(self,540,245,L.t("ui.unavailable")) end
+            else label(self,540,950,L.t("ui.no_adventurers_need_this_service"),1.4) end
         elseif self.building=="Town Hall" then
             local rank=company.rank(self.profile)
             local next_rank=rules.ranks[(self.profile.company.rank_index or 1)+1]
-            label(self,540,1430,"Company rank: "..rank.id,2.2)
-            label(self,540,1290,"Roster: "..company.living(self.profile).."/"..rank.capacity,1.8)
-            label(self,540,1170,"Completed expeditions: "..(self.profile.statistics.expeditions_completed or 0))
+            label(self,540,1430,L.t("ui.company_rank")..rank.id,2.2)
+            label(self,540,1290,L.t("ui.roster")..company.living(self.profile).."/"..rank.capacity,1.8)
+            label(self,540,1170,L.t("ui.completed_expeditions")..(self.profile.statistics.expeditions_completed or 0))
             if next_rank then
-                label(self,540,990,"Next rank: "..next_rank.id.."  |  Capacity: "..next_rank.capacity)
-                label(self,540,890,"Required expeditions: "..next_rank.quota)
-                button(self,540,680,900,110,"CLAIM PROMOTION",function()
+                label(self,540,990,L.t("ui.next_rank")..next_rank.id..L.t("ui.capacity")..next_rank.capacity)
+                label(self,540,890,L.t("ui.required_expeditions")..next_rank.quota)
+                button(self,540,680,900,110,L.t("ui.claim_promotion"),function()
                     local ok,err=company.promote(self.profile)
-                    self.notice=ok and "Company promoted" or err
+                    self.notice=ok and L.t("ui.company_promoted") or L.t(err)
                     render(self)
                 end)
-            else label(self,540,990,"Highest rank reached") end
+            else label(self,540,990,L.t("ui.highest_rank_reached")) end
         else
-            label(self,540,1000,"Services not implemented yet")
+            label(self,540,1000,L.t("ui.services_not_implemented_yet"))
         end
     elseif self.page=="dungeon" then
-        label(self,540,1000,"Dungeon selection not implemented yet")
+        label(self,540,1000,L.t("ui.dungeon_selection_not_implemented_yet"))
     end
-    if self.page~="hub" then label(self,540,45,"Swipe up to return",1.1) end
+    if self.page~="hub" then label(self,540,45,L.t("ui.swipe_up_to_return"),1.1) end
     if self.notice~="" then label(self,540,340,self.notice,1.2) end
     if self.slide_first and self.slide_last then
         local group=gui.new_box_node(vmath.vector3(),vmath.vector3(1,1,0))
@@ -274,16 +275,16 @@ render=function(self)
     if self.dismiss_id and self.page=="roster" then
         self.buttons={}
         box(self,540,960,1080,1920,vmath.vector4(.04,.035,.03,.96))
-        label(self,540,1150,"Dismiss adventurer?",2)
-        label(self,540,1040,"This cannot be undone.",1.5)
-        label(self,540,950,"Equipment and carried items will be lost.",1.2)
-        button(self,540,780,850,100,"CONFIRM DISMISSAL",function()
+        label(self,540,1150,L.t("ui.dismiss_adventurer"),2)
+        label(self,540,1040,L.t("ui.this_cannot_be_undone"),1.5)
+        label(self,540,950,L.t("ui.equipment_and_carried_items_will_be_lost"),1.2)
+        button(self,540,780,850,100,L.t("ui.confirm_dismissal"),function()
             local ok,err=company.dismiss(self.profile,self.dismiss_id)
             self.dismiss_id=nil
-            self.notice=ok and "Adventurer dismissed" or tostring(err)
+            self.notice=ok and L.t("ui.adventurer_dismissed") or L.t(tostring(err))
             render(self)
         end)
-        button(self,540,630,850,90,"CANCEL",function()
+        button(self,540,630,850,90,L.t("ui.cancel"),function()
             self.dismiss_id=nil
             render(self)
         end)
@@ -304,7 +305,7 @@ function on_message(self,id)
     self.profile=save.load()
     if not self.profile or not self.profile.initial_selection_completed then return end
     local initialized,err=company.initialize(self.profile)
-    if not initialized then self.notice=err end
+    if not initialized then self.notice=L.t(err) end
     if not self.profile.company.selected_character_id then
         for _,c in ipairs(self.profile.company.roster) do
             if c.alive and not c.busy then choose(self,c);break end
