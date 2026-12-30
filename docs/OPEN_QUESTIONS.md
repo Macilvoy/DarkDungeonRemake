@@ -1,0 +1,2 @@
+# Open questions
+Party size, matchmaking expiry outcome, vote ties, dungeon rotation cadence and eligibility intersection, rank quotas, roster capacity and upgrade costs, treatment duration/time versus expedition counts, condition compatibility and severity, name validation, enemy turns and deathblow, XP curve, loot/economy balance, dungeon lengths/event weights, host disconnect/reconnect, signaling and relay infrastructure, local save trust, browser storage recovery, final asset licensing and art generation policy. Do not silently treat proposals as approved requirements.
