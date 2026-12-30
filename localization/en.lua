@@ -122,4 +122,8 @@ return {
     ["ui.enter_1_24_characters"]="Enter 1-24 characters",
     ["ui.adventurer_selected"]="ADVENTURER SELECTED",
     ["ui.adventurer_already_selected"]="ADVENTURER ALREADY SELECTED",
+    ["ui.settings"]="Settings",
+    ["ui.language"]="Language",
+    ["ui.language_saved"]="Language saved",
+    ["language.en"]="English",
 }
