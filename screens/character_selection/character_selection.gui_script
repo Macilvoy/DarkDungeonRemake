@@ -1,3 +1,4 @@
+local L=require("systems.localization")
 local carousel = require("systems.carousel")
 local classes = require("data.classes")
 local quirks = require("data.quirks")
@@ -22,7 +23,7 @@ local CANCEL = hash("name_cancel")
 local function trim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 local function length(s) local _, n = s:gsub("[^\128-\191]", ""); return n end
 local function refresh_name(self)
-    gui.set_text(self.nodes.name_text, self.name_draft == "" and "Enter name" or self.name_draft)
+    gui.set_text(self.nodes.name_text, self.name_draft == "" and L.t("ui.enter_name") or self.name_draft)
 end
 local function close_name(self)
     if html5 then
@@ -52,7 +53,7 @@ local function append_conditions(lines, ids, definitions)
         local definition = definitions[id]
 
         if definition then
-            lines[#lines + 1] = definition.name
+            lines[#lines + 1] = L.content(definition.name)
         end
     end
 end
@@ -69,7 +70,7 @@ local function refresh(self)
 
     gui.set_text(
         self.nodes.character_class,
-        class.name
+        L.content(class.name)
     )
 
     local lines = {}
@@ -181,7 +182,7 @@ local function confirm(self)
 
     local name = trim(self.name_draft or "")
     if length(name) < 1 or length(name) > 24 or name:find("%c") then
-        gui.set_text(self.nodes.name_error, "Enter 1-24 characters")
+        gui.set_text(self.nodes.name_error, L.t("ui.enter_1_24_characters"))
         return
     end
     local old_name = character.name
@@ -198,7 +199,7 @@ local function confirm(self)
     if not success then
         roster[#roster] = nil
         character.name = old_name
-        gui.set_text(self.nodes.name_error, "Save failed. Try again.")
+        gui.set_text(self.nodes.name_error, L.t("ui.save_failed_try_again"))
 
         self.profile.initial_selection_completed = false
         self.profile.initial_candidates = candidates
@@ -210,7 +211,7 @@ local function confirm(self)
     close_name(self)
     gui.set_text(
         self.nodes.confirm_label,
-        "ADVENTURER SELECTED"
+        L.t("ui.adventurer_selected")
     )
 
     print("Selected character: " .. character.name)
@@ -284,7 +285,7 @@ function init(self)
     if profile.initial_selection_completed then
         gui.set_text(
             self.nodes.confirm_label,
-            "ADVENTURER ALREADY SELECTED"
+            L.t("ui.adventurer_already_selected")
         )
 
         print("Initial selection already completed")
