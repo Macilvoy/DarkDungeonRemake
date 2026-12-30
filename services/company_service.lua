@@ -14,7 +14,7 @@ local function transaction(p, fn)
     local ok,err=fn(draft)
     if not ok then return false,err end
     local saved,why=save.save(draft)
-    if not saved then return false,"Save failed: "..tostring(why) end
+    if not saved then return false,"error.save_failed" end
     for k in pairs(p) do p[k]=nil end
     for k,v in pairs(draft) do p[k]=v end
     return true
@@ -55,10 +55,10 @@ end
 function M.recruit(p,id)
     return transaction(p,function(d)
         local c=d.company
-        if not c.economy_initialized then return false,"Company not initialized" end
-        if M.living(d)>=M.rank(d).capacity then return false,"Roster is full" end
+        if not c.economy_initialized then return false,"error.company_not_initialized" end
+        if M.living(d)>=M.rank(d).capacity then return false,"error.roster_is_full" end
         local price=M.price(d)
-        if c.gold<price then return false,"Not enough gold" end
+        if c.gold<price then return false,"error.not_enough_gold" end
         for i,v in ipairs(c.recruit_candidates) do
             if v.id==id then
                 c.gold=c.gold-price
@@ -69,15 +69,15 @@ function M.recruit(p,id)
                 return true
             end
         end
-        return false,"Recruit unavailable"
+        return false,"error.recruit_unavailable"
     end)
 end
 function M.promote(p)
     return transaction(p,function(d)
         local c=d.company
         local next_rank=rules.ranks[(c.rank_index or 1)+1]
-        if not next_rank then return false,"Highest rank reached" end
-        if (d.statistics.expeditions_completed or 0)<next_rank.quota then return false,"Expedition quota not met" end
+        if not next_rank then return false,"error.highest_rank_reached" end
+        if (d.statistics.expeditions_completed or 0)<next_rank.quota then return false,"error.expedition_quota_not_met" end
         c.rank_index=(c.rank_index or 1)+1
         return true
     end)
@@ -87,7 +87,7 @@ function M.dismiss(p,id)
         local c=d.company
         for i,v in ipairs(c.roster) do
             if v.id==id then
-                if not v.alive or v.busy then return false,"Adventurer unavailable" end
+                if not v.alive or v.busy then return false,"error.adventurer_unavailable" end
                 table.remove(c.roster,i)
                 if c.selected_character_id==id then
                     c.selected_character_id=nil
@@ -101,7 +101,7 @@ function M.dismiss(p,id)
                 return true
             end
         end
-        return false,"Adventurer not found"
+        return false,"error.adventurer_not_found"
     end)
 end
 return M
