@@ -1,2 +1,5 @@
 # Progress — 2026-12-30
 User reports local Defold 1.14.2 project launches with SDF font. Character generation test: 10,000 generated, 0..6 conditions counts 11/89/389/1492/3490/2982/1547, all assertions passed. User confirmed selector class/conditions, swipe, moving container, stationary background/button, short swipe reset and restart persistence. Actual code not yet uploaded or independently inspected. Naming prompt, hub transition, shared screen manager, hub, town, combat and multiplayer not implemented/verified. Empty hub resources were instructed but creation not confirmed. Next: upload local project, inspect tree, implement naming. No runtime tests performed by documentation author.
+
+## Update
+Naming and browser keyboard confirmed working by user. Refuge GUI, persistent active character, town building navigation, roster and expedition mode selector implemented. Building services, dungeon selection and multiplayer remain placeholders. Runtime verification pending. Dynamic GUI uses existing SDF font and placeholder art.
