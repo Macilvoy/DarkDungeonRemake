@@ -8,3 +8,11 @@ embedded_instances {
   "}\n"
   ""
 }
+embedded_instances {
+  id: "company_refuge"
+  data: "components {\n"
+  "  id: \"company_refuge\"\n"
+  "  component: \"/screens/company_refuge/company_refuge.gui\"\n"
+  "}\n"
+  ""
+}
