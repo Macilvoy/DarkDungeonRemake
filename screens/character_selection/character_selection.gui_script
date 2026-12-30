@@ -243,6 +243,11 @@ function init(self)
         self.nodes[id] = gui.get_node(id)
     end
     gui.set_enabled(self.nodes.naming_overlay, false)
+    local clip=gui.new_box_node(vmath.vector3(0,0,0),vmath.vector3(1080,1920,0))
+    gui.set_pivot(clip,gui.PIVOT_SW)
+    gui.set_clipping_mode(clip,gui.CLIPPING_MODE_STENCIL)
+    gui.set_clipping_visible(clip,false)
+    gui.set_parent(self.nodes.character_container,clip,true)
     self.container_origin = gui.get_position(
         self.nodes.character_container
     )
