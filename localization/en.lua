@@ -127,4 +127,6 @@ return {
     ["ui.language_saved"]="Language saved",
     ["language.en"]="English",
     ["ui.psychological_recovery"]="Relieve stress and treat one condition",
+    ["ui.tavern_recovery"]="Relieve stress and treat one quirk",
+    ["ui.chapel_recovery"]="Relieve stress and treat one affliction",
 }
