@@ -1,3 +1,5 @@
+local company = require("services.company_service")
+local rules = require("data.company_rules")
 local save = require("services.save_service")
 local stats = require("systems.stat_calculator")
 local classes = require("data.classes")
@@ -62,7 +64,7 @@ local function conditions(self,c,y)
         end
     end
 end
-local function character(self,c)
+local function character(self,c,show_conditions)
     local s=stats.calculate(c)
     label(self,540,1550,c.name.."  |  "..classes.definitions[c.class].name.."  Lv."..c.level,1.6)
     label(self,540,1460,"HP "..c.survival.health.."/"..s.max_health.."   Mind "..c.survival.mind.."/"..s.max_mind)
@@ -70,7 +72,7 @@ local function character(self,c)
     label(self,540,1320,"ATK "..s.attack.."   DEF "..s.defense.."   SPD "..s.speed)
     box(self,540,950,900,650,vmath.vector4(.09,.08,.07,1))
     label(self,540,950,classes.definitions[c.class].name,2.2)
-    conditions(self,c,570)
+    if show_conditions ~= false then conditions(self,c,570) end
 end
 render=function(self)
     for i=#self.nodes,1,-1 do gui.delete_node(self.nodes[i]) end
@@ -108,7 +110,50 @@ render=function(self)
             button(self,860,130,300,80,"Next",function() self.index=self.index%#roster+1;render(self) end)
         else label(self,540,950,"No recruited adventurers") end
     elseif self.page=="building" then
-        label(self,540,1000,"Services not implemented yet")
+        if self.building=="Stagecoach" and self.profile.company.economy_initialized then
+            local list=self.profile.company.recruit_candidates
+            self.recruit_index=math.max(1,math.min(self.recruit_index or 1,#list))
+            local c=list[self.recruit_index]
+            local rank=company.rank(self.profile)
+            label(self,540,1640,"Roster "..company.living(self.profile).."/"..rank.capacity)
+            if c then
+                character(self,c,false)
+                local y=570
+                for _,category in ipairs({"injuries","negative_quirks","afflictions"}) do
+                    local names={}
+                    for _,id in ipairs(c[category] or {}) do
+                        local d=definitions[category][id]
+                        if d then names[#names+1]=d.name end
+                    end
+                    if #names>0 then label(self,540,y,table.concat(names," / "),1.1);y=y-75 end
+                end
+                local price=company.price(self.profile)
+                button(self,540,245,900,90,price==0 and "RECRUIT FREE" or "RECRUIT - "..price.." GOLD",function()
+                    local ok,err=company.recruit(self.profile,c.id)
+                    self.notice=ok and "Adventurer recruited" or err
+                    render(self)
+                end)
+                button(self,220,130,300,80,"Previous",function() self.recruit_index=(self.recruit_index-2)%#list+1;render(self) end)
+                button(self,860,130,300,80,"Next",function() self.recruit_index=self.recruit_index%#list+1;render(self) end)
+            end
+        elseif self.building=="Town Hall" then
+            local rank=company.rank(self.profile)
+            local next_rank=rules.ranks[(self.profile.company.rank_index or 1)+1]
+            label(self,540,1430,"Company rank: "..rank.id,2.2)
+            label(self,540,1290,"Roster: "..company.living(self.profile).."/"..rank.capacity,1.8)
+            label(self,540,1170,"Completed expeditions: "..(self.profile.statistics.expeditions_completed or 0))
+            if next_rank then
+                label(self,540,990,"Next rank: "..next_rank.id.."  |  Capacity: "..next_rank.capacity)
+                label(self,540,890,"Required expeditions: "..next_rank.quota)
+                button(self,540,680,900,110,"CLAIM PROMOTION",function()
+                    local ok,err=company.promote(self.profile)
+                    self.notice=ok and "Company promoted" or err
+                    render(self)
+                end)
+            else label(self,540,990,"Highest rank reached") end
+        else
+            label(self,540,1000,"Services not implemented yet")
+        end
     elseif self.page=="dungeon" then
         label(self,540,1000,"Dungeon selection not implemented yet")
     end
@@ -122,6 +167,8 @@ function on_message(self,id)
     if id~=hash("open_refuge") then return end
     self.profile=save.load()
     if not self.profile or not self.profile.initial_selection_completed then return end
+    local initialized,err=company.initialize(self.profile)
+    if not initialized then self.notice=err end
     if not self.profile.company.selected_character_id then
         for _,c in ipairs(self.profile.company.roster) do
             if c.alive and not c.busy then choose(self,c);break end
