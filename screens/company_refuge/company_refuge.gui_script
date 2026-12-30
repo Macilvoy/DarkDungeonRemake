@@ -82,16 +82,7 @@ local function recovery_candidates(self)
             if c.recovery then
                 eligible=c.recovery.building==building
             elseif not c.busy then
-                if building=="Sanitarium" then
-                    for _,id in ipairs(c.injuries or {}) do
-                        local injury=definitions.injuries[id]
-                        if injury and injury.treatable then eligible=true;break end
-                    end
-                elseif building=="Inn" then
-                    eligible=c.experience>=rule.experience_per_level
-                else
-                    eligible=c.survival.stress>0
-                end
+                eligible=recovery.needs(c,building)
             end
         end
         if eligible then result[#result+1]=c end
@@ -250,10 +241,19 @@ render=function(self)
                 else
                     label(self,540,790,L.t("ui.stress")..c.survival.stress,1.8)
                     label(self,540,710,L.t("ui.after_treatment")..math.max(0,c.survival.stress-rule.stress),1.5)
-                    eligible=c.survival.stress>0
+                    local y=645
+                    for _,category in ipairs({"afflictions","negative_quirks"}) do
+                        local names={}
+                        for _,id in ipairs(c[category] or {}) do
+                            local d=definitions[category][id]
+                            if d then names[#names+1]=L.content(d.name) end
+                        end
+                        if #names>0 then label(self,540,y,table.concat(names," / "),1.1);y=y-55 end
+                    end
+                    eligible=recovery.needs(c,building)
                 end
                 self.slide_last=#self.nodes
-                local description=({Sanitarium=L.t("ui.treat_recoverable_injuries"),Tavern=L.t("ui.relieve_stress"),Chapel=L.t("ui.relieve_stress"),Inn=L.t("ui.rest_and_realize_experience")})[self.building]
+                local description=({Sanitarium=L.t("ui.treat_recoverable_injuries"),Tavern=L.t("ui.psychological_recovery"),Chapel=L.t("ui.psychological_recovery"),Inn=L.t("ui.rest_and_realize_experience")})[self.building]
                 label(self,540,490,description)
                 label(self,540,420,L.t("ui.duration")..math.floor(rule.duration/60).." min")
                 if c.recovery then
