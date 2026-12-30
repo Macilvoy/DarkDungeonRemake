@@ -1,0 +1,3 @@
+files:
+  - source: /localization/source/en.json
+    translation: /localization/translations/%locale%.json
