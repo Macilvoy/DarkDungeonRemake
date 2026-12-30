@@ -126,4 +126,5 @@ return {
     ["ui.language"]="Language",
     ["ui.language_saved"]="Language saved",
     ["language.en"]="English",
+    ["ui.psychological_recovery"]="Relieve stress and treat one condition",
 }
