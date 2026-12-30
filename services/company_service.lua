@@ -87,12 +87,12 @@ function M.dismiss(p,id)
         local c=d.company
         for i,v in ipairs(c.roster) do
             if v.id==id then
-                if not v.alive or v.busy then return false,"error.adventurer_unavailable" end
+                if not v.alive or v.busy or v.recovery then return false,"error.adventurer_unavailable" end
                 table.remove(c.roster,i)
                 if c.selected_character_id==id then
                     c.selected_character_id=nil
                     for _,other in ipairs(c.roster) do
-                        if other.alive and not other.busy then
+                        if other.alive and not other.busy and not other.recovery then
                             c.selected_character_id=other.id
                             break
                         end
