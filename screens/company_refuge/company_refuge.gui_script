@@ -51,6 +51,7 @@ end
 local function page(self,name)
     if name=="building" then self.recovery_index=1 end
     if name=="building" and self.page~="building" then self.building_parent=self.page end
+    self.dismiss_id=nil
     self.page=name
     self.notice=""
     render(self)
@@ -144,6 +145,7 @@ render=function(self)
         end
     elseif self.page=="roster" then
         local roster=self.profile.company.roster
+        self.index=math.max(1,math.min(self.index,#roster))
         local c=roster[self.index]
         if c then
             character(self,c)
@@ -151,6 +153,12 @@ render=function(self)
             button(self,540,250,900,90,c.alive and not c.busy and "SELECT ADVENTURER" or "UNAVAILABLE",function()
                 if c.alive and not c.busy and choose(self,c) then page(self,"hub") else render(self) end
             end)
+            if c.alive and not c.busy then
+                button(self,540,145,650,72,"DISMISS",function()
+                    self.dismiss_id=c.id
+                    render(self)
+                end)
+            end
         else label(self,540,950,"No recruited adventurers") end
     elseif self.page=="building" then
         if self.building=="Stagecoach" and self.profile.company.economy_initialized then
@@ -263,6 +271,23 @@ render=function(self)
         self.nodes[#self.nodes+1]=group
         self.slide_group=group
     end
+    if self.dismiss_id and self.page=="roster" then
+        self.buttons={}
+        box(self,540,960,1080,1920,vmath.vector4(.04,.035,.03,.96))
+        label(self,540,1150,"Dismiss adventurer?",2)
+        label(self,540,1040,"This cannot be undone.",1.5)
+        label(self,540,950,"Equipment and carried items will be lost.",1.2)
+        button(self,540,780,850,100,"CONFIRM DISMISSAL",function()
+            local ok,err=company.dismiss(self.profile,self.dismiss_id)
+            self.dismiss_id=nil
+            self.notice=ok and "Adventurer dismissed" or tostring(err)
+            render(self)
+        end)
+        button(self,540,630,850,90,"CANCEL",function()
+            self.dismiss_id=nil
+            render(self)
+        end)
+    end
     self.clip=gui.new_box_node(vmath.vector3(0,0,0),vmath.vector3(1080,1920,0))
     gui.set_pivot(self.clip,gui.PIVOT_SW)
     gui.set_clipping_mode(self.clip,gui.CLIPPING_MODE_STENCIL)
@@ -312,6 +337,18 @@ end
 function on_input(self,id,a)
     if not self.page then return end
     if self.animating then return true end
+    if self.dismiss_id then
+        if id==hash("name_cancel") and a.pressed then self.dismiss_id=nil;render(self) end
+        if id==hash("touch") and a.pressed then self.x=a.x;self.y=a.y end
+        if id==hash("touch") and a.released and self.x then
+            local x,y=self.x,self.y;self.x=nil
+            if a.y-y>carousel.threshold and math.abs(a.y-y)>math.abs(a.x-x) then self.dismiss_id=nil;render(self)
+            elseif math.abs(a.x-x)<35 and math.abs(a.y-y)<35 then
+                for _,b in ipairs(self.buttons) do if gui.pick_node(b.node,x,y) and gui.pick_node(b.node,a.x,a.y) then b.fn();break end end
+            end
+        end
+        return true
+    end
     if id==hash("name_cancel") and a.pressed and self.page~="hub" then
         page(self,self.page=="building" and (self.building_parent or "town") or "hub")
         return true
