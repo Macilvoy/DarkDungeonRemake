@@ -129,4 +129,7 @@ return {
     ["ui.psychological_recovery"]="Relieve stress and treat one condition",
     ["ui.tavern_recovery"]="Relieve stress and treat one quirk",
     ["ui.chapel_recovery"]="Relieve stress and treat one affliction",
+    ["ui.treatment_stress"]="Stress relief",
+    ["ui.treatment_experience"]="Realize experience",
+    ["error.treatment_unavailable"]="Treatment unavailable",
 }
