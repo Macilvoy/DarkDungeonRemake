@@ -82,4 +82,26 @@ function M.promote(p)
         return true
     end)
 end
+function M.dismiss(p,id)
+    return transaction(p,function(d)
+        local c=d.company
+        for i,v in ipairs(c.roster) do
+            if v.id==id then
+                if not v.alive or v.busy then return false,"Adventurer unavailable" end
+                table.remove(c.roster,i)
+                if c.selected_character_id==id then
+                    c.selected_character_id=nil
+                    for _,other in ipairs(c.roster) do
+                        if other.alive and not other.busy then
+                            c.selected_character_id=other.id
+                            break
+                        end
+                    end
+                end
+                return true
+            end
+        end
+        return false,"Adventurer not found"
+    end)
+end
 return M
