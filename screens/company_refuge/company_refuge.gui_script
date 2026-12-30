@@ -13,7 +13,7 @@ local definitions = {
     afflictions = require("data.afflictions").definitions
 }
 local buildings = {"Sanitarium","Tavern","Chapel","Blacksmith","Guild","Graveyard","Stagecoach","Nomad Wagon","Market","Town Hall","Inn"}
-local modes = {L.t("ui.solo"),L.t("ui.random_party"),L.t("ui.invited_party")}
+local modes = {"ui.solo","ui.random_party","ui.invited_party"}
 local render
 local function selected(self)
     for _, c in ipairs(self.profile.company.roster) do
@@ -124,19 +124,49 @@ render=function(self)
     self.timer_label=nil;self.timer_id=nil
     self.nodes={};self.buttons={};self.slide_first=nil;self.slide_last=nil;self.slide_group=nil
     box(self,540,960,1080,1920,vmath.vector4(.055,.05,.045,1))
-    local title=({hub=L.t("ui.company_refuge"),town=L.t("ui.town"),roster=L.t("ui.company_roster"),building=self.building,dungeon=L.t("ui.choose_expedition")})[self.page]
+    local title=({hub=L.t("ui.company_refuge"),town=L.t("ui.town"),roster=L.t("ui.company_roster"),building=L.building(self.building or ""),settings=L.t("ui.settings"),dungeon=L.t("ui.choose_expedition")})[self.page]
     label(self,540,1820,title or "",2.1)
-    label(self,540,1730,L.t("ui.gold")..self.profile.company.gold)
+    if self.page~="settings" then label(self,540,1730,L.t("ui.gold")..self.profile.company.gold) end
     if self.page=="hub" then
+        local gear=box(self,980,1820,110,110,panel)
+        for i=0,7 do
+            local angle=i*math.pi/4
+            local tooth=box(self,980+32*math.cos(angle),1820+32*math.sin(angle),22,15,ink)
+            gui.set_rotation(tooth,vmath.vector3(0,0,i*45))
+        end
+        box(self,980,1820,46,46,ink)
+        box(self,980,1820,22,22,panel)
+        self.buttons[#self.buttons+1]={node=gear,fn=function() page(self,"settings") end}
         local c=selected(self)
         if c then character(self,c) else
             box(self,540,950,900,650,panel);label(self,540,950,L.t("ui.empty_table"),2)
         end
-        button(self,540,245,720,80,modes[self.mode],function() self.mode=self.mode%#modes+1;render(self) end)
+        button(self,540,245,720,80,L.t(modes[self.mode]),function() self.mode=self.mode%#modes+1;render(self) end)
         button(self,540,135,900,100,c and L.t("ui.start_expedition") or L.t("ui.no_available_adventurer"),function()
             if not selected(self) then return end
             if self.mode==1 then page(self,"dungeon") else self.notice=L.t("ui.multiplayer_not_implemented_yet");render(self) end
         end)
+    elseif self.page=="settings" then
+        label(self,540,1550,L.t("ui.language"),1.8)
+        local languages=L.languages()
+        for i,entry in ipairs(languages) do
+            local language_id=entry.id
+            button(self,540,1410-(i-1)*105,900,85,entry.name..(L.language()==language_id and "  *" or ""),function()
+                local old=self.profile.settings
+                local settings={}
+                for k,v in pairs(old or {}) do settings[k]=v end
+                settings.language=language_id
+                self.profile.settings=settings
+                if save.save(self.profile) then
+                    L.set_language(language_id)
+                    self.notice=L.t("ui.language_saved")
+                else
+                    self.profile.settings=old
+                    self.notice=L.t("ui.save_failed_try_again")
+                end
+                render(self)
+            end)
+        end
     elseif self.page=="town" then
         for i,name in ipairs(buildings) do
             local target=name
@@ -304,6 +334,7 @@ function on_message(self,id)
     if id~=hash("open_refuge") then return end
     self.profile=save.load()
     if not self.profile or not self.profile.initial_selection_completed then return end
+    L.set_language((self.profile.settings or {}).language or "en")
     local initialized,err=company.initialize(self.profile)
     if not initialized then self.notice=L.t(err) end
     if not self.profile.company.selected_character_id then
