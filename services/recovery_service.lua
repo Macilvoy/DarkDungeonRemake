@@ -18,20 +18,20 @@ local function commit(p,d)
 end
 function M.start(p,id,building,now)
     local rule=rules[building]
-    if not rule then return false,"Unknown service" end
+    if not rule then return false,"error.unknown_service" end
     local d=copy(p)
     for _,c in ipairs(d.company.roster) do
         if c.id==id then
-            if not c.alive or c.busy then return false,"Adventurer unavailable" end
-            if d.company.gold<rule.price then return false,"Not enough gold" end
+            if not c.alive or c.busy then return false,"error.adventurer_unavailable" end
+            if d.company.gold<rule.price then return false,"error.not_enough_gold" end
             if building=="Sanitarium" then
                 local found=false
                 for _,i in ipairs(c.injuries or {}) do if injuries[i] and injuries[i].treatable then found=true end end
-                if not found then return false,"No treatable injuries" end
+                if not found then return false,"error.no_treatable_injuries" end
             elseif building=="Inn" then
-                if c.experience<rule.experience_per_level then return false,"Not enough unrealized experience" end
+                if c.experience<rule.experience_per_level then return false,"error.not_enough_unrealized_experience" end
             elseif building=="Tavern" or building=="Chapel" then
-                if c.survival.stress<=0 then return false,"No stress to relieve" end
+                if c.survival.stress<=0 then return false,"error.no_stress_to_relieve" end
             end
             d.company.gold=d.company.gold-rule.price
             c.busy=true
@@ -39,7 +39,7 @@ function M.start(p,id,building,now)
             return commit(p,d)
         end
     end
-    return false,"Adventurer not found"
+    return false,"error.adventurer_not_found"
 end
 function M.complete(p,now)
     local d=copy(p)
