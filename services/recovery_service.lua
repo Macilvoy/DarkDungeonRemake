@@ -44,9 +44,16 @@ end
 function M.needs(c,building)
     return #M.options(c,building)>0
 end
+function M.occupied(p,building)
+    for _,c in ipairs(p.company.roster) do
+        if c.recovery and c.recovery.building==building then return true end
+    end
+    return false
+end
 function M.start(p,id,building,now,treatment_id)
     local rule=rules[building]
     if not rule then return false,"error.unknown_service" end
+    if M.occupied(p,building) then return false,"error.building_occupied" end
     local d=copy(p)
     for _,c in ipairs(d.company.roster) do
         if c.id==id then
