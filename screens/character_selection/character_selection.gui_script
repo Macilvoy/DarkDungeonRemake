@@ -15,6 +15,27 @@ local TOUCH = hash("touch")
 local PREVIOUS = hash("previous")
 local NEXT = hash("next")
 local CONFIRM = hash("confirm")
+local TEXT = hash("name_text_input")
+local BACKSPACE = hash("name_backspace")
+local CANCEL = hash("name_cancel")
+local function trim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
+local function length(s) local _, n = s:gsub("[^\128-\191]", ""); return n end
+local function refresh_name(self)
+    gui.set_text(self.nodes.name_text, self.name_draft == "" and "Enter name" or self.name_draft)
+end
+local function close_name(self)
+    gui.hide_keyboard()
+    self.naming = false
+    gui.set_enabled(self.nodes.naming_overlay, false)
+end
+local function open_name(self)
+    self.naming = true
+    self.name_draft = ""
+    gui.set_enabled(self.nodes.naming_overlay, true)
+    gui.set_text(self.nodes.name_error, "")
+    refresh_name(self)
+    gui.show_keyboard(gui.KEYBOARD_TYPE_DEFAULT, false)
+end
 
 local function append_conditions(lines, ids, definitions)
     for _, id in ipairs(ids or {}) do
@@ -158,6 +179,13 @@ local function confirm(self)
         return
     end
 
+    local name = trim(self.name_draft or "")
+    if length(name) < 1 or length(name) > 24 or name:find("%c") then
+        gui.set_text(self.nodes.name_error, "Enter 1-24 characters")
+        return
+    end
+    local old_name = character.name
+    character.name = name
     local roster = self.profile.company.roster
 
     roster[#roster + 1] = character
@@ -169,6 +197,8 @@ local function confirm(self)
 
     if not success then
         roster[#roster] = nil
+        character.name = old_name
+        gui.set_text(self.nodes.name_error, "Save failed. Try again.")
 
         self.profile.initial_selection_completed = false
         self.profile.initial_candidates = candidates
@@ -177,6 +207,7 @@ local function confirm(self)
         return
     end
 
+    close_name(self)
     gui.set_text(
         self.nodes.confirm_label,
         "ADVENTURER SELECTED"
@@ -207,6 +238,10 @@ function init(self)
             gui.get_node("confirm_label")
     }
 
+    for _, id in ipairs({"naming_overlay", "name_input", "name_text", "name_error", "name_confirm_button", "name_cancel_button"}) do
+        self.nodes[id] = gui.get_node(id)
+    end
+    gui.set_enabled(self.nodes.naming_overlay, false)
     self.container_origin = gui.get_position(
         self.nodes.character_container
     )
@@ -254,6 +289,25 @@ function init(self)
 end
 
 function on_input(self, action_id, action)
+    if self.naming then
+        if action_id == TEXT and action.text then
+            local draft = self.name_draft .. action.text:gsub("%c", "")
+            if length(draft) <= 24 then self.name_draft = draft end
+            refresh_name(self)
+        elseif action_id == BACKSPACE and (action.pressed or action.repeated) then
+            self.name_draft = self.name_draft:gsub("[^\128-\191][\128-\191]*$", "")
+            refresh_name(self)
+        elseif action_id == CANCEL and action.pressed then
+            close_name(self)
+        elseif action_id == CONFIRM and action.pressed then
+            confirm(self)
+        elseif action_id == TOUCH and action.released then
+            if gui.pick_node(self.nodes.name_cancel_button, action.x, action.y) then close_name(self)
+            elseif gui.pick_node(self.nodes.name_confirm_button, action.x, action.y) then confirm(self)
+            elseif gui.pick_node(self.nodes.name_input, action.x, action.y) then gui.show_keyboard(gui.KEYBOARD_TYPE_DEFAULT, false) end
+        end
+        return true
+    end
     if not self.profile
         or self.profile.initial_selection_completed
         or self.animating then
@@ -274,7 +328,7 @@ function on_input(self, action_id, action)
 
     elseif action_id == CONFIRM and action.pressed then
         if not self.dragging then
-            confirm(self)
+            open_name(self)
         end
         return true
     end
@@ -309,10 +363,10 @@ function on_input(self, action_id, action)
                         action.y
                     ) then
 
-                    confirm(self)
+                    open_name(self)
                 end
 
-                reset_position(self)
+                set_offset(self, 0)
 
             elseif math.abs(dx) >= SWIPE_THRESHOLD
                 and math.abs(dx) > math.abs(dy) then
@@ -343,5 +397,6 @@ function on_input(self, action_id, action)
 end
 
 function final(self)
+    if self.naming then gui.hide_keyboard() end
     msg.post(".", "release_input_focus")
 end
