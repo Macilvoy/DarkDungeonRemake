@@ -50,7 +50,7 @@ local function button(self,x,y,w,h,value,fn)
     self.buttons[#self.buttons+1]={node=n,fn=fn}
 end
 local function page(self,name)
-    if name=="building" then self.recovery_index=1 end
+    if name=="building" then self.recovery_index=1;self.treatment_index=1 end
     if name=="building" and self.page~="building" then self.building_parent=self.page end
     self.dismiss_id=nil
     self.page=name
@@ -253,9 +253,20 @@ render=function(self)
                     eligible=recovery.needs(c,building)
                 end
                 self.slide_last=#self.nodes
+                local options=recovery.options(c,building)
+                self.treatment_index=math.max(1,math.min(self.treatment_index or 1,#options))
+                local treatment=options[self.treatment_index]
                 local description=({Sanitarium=L.t("ui.treat_recoverable_injuries"),Tavern=L.t("ui.tavern_recovery"),Chapel=L.t("ui.chapel_recovery"),Inn=L.t("ui.rest_and_realize_experience")})[self.building]
-                label(self,540,490,description)
-                label(self,540,420,L.t("ui.duration")..math.floor(rule.duration/60).." min")
+                if treatment and not c.recovery then
+                    local treatment_name=treatment.name and L.content(treatment.name) or L.t("ui.treatment_"..treatment.id)
+                    button(self,540,485,900,80,treatment_name.."  ("..self.treatment_index.."/"..#options..")",function()
+                        self.treatment_index=self.treatment_index%#options+1
+                        render(self)
+                    end)
+                    label(self,540,400,L.t("ui.duration")..math.ceil(treatment.duration/60).." min",1.2)
+                elseif c.recovery then
+                    label(self,540,490,L.t("ui.recovering_at")..L.building(building),1.3)
+                end
                 if c.recovery then
                     label(self,540,245,L.t("ui.recovering_at")..L.building(c.recovery.building))
                     self.timer_label=label(self,540,175,"",1.3)
@@ -263,10 +274,10 @@ render=function(self)
                     self.timer_id=c.id
                 elseif not eligible then
                     label(self,540,245,building=="Inn" and L.t("ui.not_enough_unrealized_xp") or (building=="Sanitarium" and L.t("ui.no_treatment_needed") or L.t("ui.no_stress_to_relieve")))
-                elseif c.alive and not c.busy and not c.recovery then
+                elseif treatment and c.alive and not c.busy and not c.recovery then
                     local character_id=c.id
-                    button(self,540,245,900,90,L.t("ui.begin")..rule.price..L.t("ui.gold"),function()
-                        local ok,err=recovery.start(self.profile,character_id,building,os.time())
+                    button(self,540,245,900,90,L.t("ui.begin")..treatment.price..L.t("ui.gold"),function()
+                        local ok,err=recovery.start(self.profile,character_id,building,os.time(),treatment.id)
                         self.notice=ok and L.t("ui.recovery_started") or L.t(tostring(err))
                         render(self)
                     end)
@@ -360,6 +371,7 @@ local function slide(self,direction,count,key)
     self.animating=true
     carousel.animate(self.slide_group,vmath.vector3(),-direction*carousel.width,function()
         self[key]=carousel.index(self[key] or 1,direction,count)
+        self.treatment_index=1
         render(self)
         carousel.move(self.slide_group,vmath.vector3(),direction*carousel.width)
         carousel.animate(self.slide_group,vmath.vector3(),0,function() self.animating=false end)
