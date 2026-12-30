@@ -28,6 +28,8 @@ function M.start(p,id,building,now)
                 local found=false
                 for _,i in ipairs(c.injuries or {}) do if injuries[i] and injuries[i].treatable then found=true end end
                 if not found then return false,"No treatable injuries" end
+            elseif building=="Inn" then
+                if c.experience<rule.experience_per_level then return false,"Not enough unrealized experience" end
             elseif building=="Tavern" or building=="Chapel" then
                 if c.survival.stress<=0 then return false,"No stress to relieve" end
             end
