@@ -17,7 +17,7 @@ local modes = {"ui.solo","ui.random_party","ui.invited_party"}
 local render
 local function selected(self)
     for _, c in ipairs(self.profile.company.roster) do
-        if c.id == self.profile.company.selected_character_id and c.alive and not c.busy then return c end
+        if c.id == self.profile.company.selected_character_id and c.alive and not c.busy and not c.recovery then return c end
     end
 end
 local function choose(self, c)
@@ -65,7 +65,7 @@ local function conditions(self,c,y)
             if d then names[#names+1]=L.content(d.name) end
         end
         if #names>0 then
-            local target=category=="injuries" and "Sanitarium" or "Tavern"
+            local target=category=="injuries" and "Sanitarium" or (category=="afflictions" and "Chapel" or "Tavern")
             button(self,540,y,960,72,table.concat(names," / "),function() self.building=target;page(self,"building") end)
             y=y-82
         end
@@ -172,10 +172,10 @@ render=function(self)
         if c then
             character(self,c)
             self.slide_last=#self.nodes
-            button(self,540,250,900,90,c.alive and not c.busy and L.t("ui.select_adventurer") or L.t("ui.unavailable"),function()
-                if c.alive and not c.busy and choose(self,c) then page(self,"hub") else render(self) end
+            button(self,540,250,900,90,c.alive and not c.busy and not c.recovery and L.t("ui.select_adventurer") or L.t("ui.unavailable"),function()
+                if c.alive and not c.busy and not c.recovery and choose(self,c) then page(self,"hub") else render(self) end
             end)
-            if c.alive and not c.busy then
+            if c.alive and not c.busy and not c.recovery then
                 button(self,540,145,650,72,L.t("ui.dismiss"),function()
                     self.dismiss_id=c.id
                     render(self)
@@ -242,7 +242,7 @@ render=function(self)
                     label(self,540,790,L.t("ui.stress")..c.survival.stress,1.8)
                     label(self,540,710,L.t("ui.after_treatment")..math.max(0,c.survival.stress-rule.stress),1.5)
                     local y=645
-                    for _,category in ipairs({"afflictions","negative_quirks"}) do
+                    for _,category in ipairs({rule.condition_category}) do
                         local names={}
                         for _,id in ipairs(c[category] or {}) do
                             local d=definitions[category][id]
@@ -253,7 +253,7 @@ render=function(self)
                     eligible=recovery.needs(c,building)
                 end
                 self.slide_last=#self.nodes
-                local description=({Sanitarium=L.t("ui.treat_recoverable_injuries"),Tavern=L.t("ui.psychological_recovery"),Chapel=L.t("ui.psychological_recovery"),Inn=L.t("ui.rest_and_realize_experience")})[self.building]
+                local description=({Sanitarium=L.t("ui.treat_recoverable_injuries"),Tavern=L.t("ui.tavern_recovery"),Chapel=L.t("ui.chapel_recovery"),Inn=L.t("ui.rest_and_realize_experience")})[self.building]
                 label(self,540,490,description)
                 label(self,540,420,L.t("ui.duration")..math.floor(rule.duration/60).." min")
                 if c.recovery then
@@ -263,7 +263,7 @@ render=function(self)
                     self.timer_id=c.id
                 elseif not eligible then
                     label(self,540,245,building=="Inn" and L.t("ui.not_enough_unrealized_xp") or (building=="Sanitarium" and L.t("ui.no_treatment_needed") or L.t("ui.no_stress_to_relieve")))
-                elseif c.alive and not c.busy then
+                elseif c.alive and not c.busy and not c.recovery then
                     local character_id=c.id
                     button(self,540,245,900,90,L.t("ui.begin")..rule.price..L.t("ui.gold"),function()
                         local ok,err=recovery.start(self.profile,character_id,building,os.time())
@@ -339,7 +339,7 @@ function on_message(self,id)
     if not initialized then self.notice=L.t(err) end
     if not self.profile.company.selected_character_id then
         for _,c in ipairs(self.profile.company.roster) do
-            if c.alive and not c.busy then choose(self,c);break end
+            if c.alive and not c.busy and not c.recovery then choose(self,c);break end
         end
     end
     -- Temporary development grant; applied once per profile in debug builds only.
