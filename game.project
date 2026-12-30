@@ -22,3 +22,6 @@ show_made_with_defold = 0
 title = DarkDungeonRE
 dependencies#0 = https://github.com/defold/extension-poki-sdk/archive/refs/heads/main.zip
 
+
+[input]
+game_binding = /input/game.input_bindingc
