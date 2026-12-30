@@ -1,0 +1,10 @@
+name: "main"
+scale_along_z: 0
+embedded_instances {
+  id: "character_selection"
+  data: "components {\n"
+  "  id: \"character_selection\"\n"
+  "  component: \"/screens/character_selection/character_selection.gui\"\n"
+  "}\n"
+  ""
+}

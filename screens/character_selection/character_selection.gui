@@ -1,0 +1,157 @@
+script: "/screens/character_selection/character_selection.gui_script"
+fonts {
+  name: "ui"
+  font: "/assets/fonts/ui.font"
+}
+nodes {
+  position {
+    x: 540.0
+    y: 960.0
+  }
+  scale {
+    x: 5.433754
+    y: 19.223553
+  }
+  size {
+    x: 200.0
+    y: 100.0
+  }
+  color {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+  }
+  type: TYPE_BOX
+  id: "background"
+  inherit_alpha: true
+  size_mode: SIZE_MODE_AUTO
+}
+nodes {
+  position {
+    x: 540.0
+    y: 998.0
+  }
+  scale {
+    x: 4.129653
+    y: 14.6099
+    z: 0.76
+  }
+  size {
+    x: 200.0
+    y: 100.0
+  }
+  color {
+    x: 0.0
+    y: 0.0
+    z: 0.0
+  }
+  type: TYPE_BOX
+  id: "character_art"
+  inherit_alpha: true
+  size_mode: SIZE_MODE_AUTO
+}
+nodes {
+  position {
+    x: 540.0
+    y: 1728.0
+  }
+  scale {
+    x: 4.5888
+    y: 4.5888
+    z: 4.5888
+  }
+  size {
+    x: 200.0
+    y: 100.0
+  }
+  type: TYPE_TEXT
+  text: "CHOOSE YOUR CHARACTER"
+  font: "ui"
+  id: "heading"
+  inherit_alpha: true
+  font_size: 32.0
+}
+nodes {
+  position {
+    x: 540.0
+    y: 551.0
+  }
+  scale {
+    x: 2.72
+    y: 2.72
+    z: 2.72
+  }
+  size {
+    x: 200.0
+    y: 100.0
+  }
+  type: TYPE_TEXT
+  text: "Knight"
+  font: "ui"
+  id: "character_class"
+  inherit_alpha: true
+  font_size: 32.0
+}
+nodes {
+  position {
+    x: 540.0
+    y: 493.0
+  }
+  scale {
+    x: 2.72
+    y: 2.72
+    z: 2.72
+  }
+  size {
+    x: 200.0
+    y: 100.0
+  }
+  type: TYPE_TEXT
+  text: "Negative quirks"
+  font: "ui"
+  id: "conditions_text"
+  line_break: true
+  inherit_alpha: true
+  font_size: 32.0
+}
+nodes {
+  position {
+    x: 540.0
+    y: 127.0
+  }
+  scale {
+    x: 5.348697
+    y: 2.437553
+  }
+  size {
+    x: 200.0
+    y: 100.0
+  }
+  color {
+    x: 0.2
+    y: 0.0
+    z: 0.2
+  }
+  type: TYPE_BOX
+  id: "confirm_button"
+  inherit_alpha: true
+  size_mode: SIZE_MODE_AUTO
+}
+nodes {
+  scale {
+    x: 1.476402
+    y: 3.096085
+  }
+  size {
+    x: 200.0
+    y: 100.0
+  }
+  type: TYPE_TEXT
+  text: "SELECT"
+  font: "ui"
+  id: "confirm_label"
+  parent: "confirm_button"
+  inherit_alpha: true
+}
+material: "/builtins/materials/gui.material"
+adjust_reference: ADJUST_REFERENCE_PARENT

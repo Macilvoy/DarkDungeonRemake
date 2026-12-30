@@ -1,0 +1,347 @@
+local classes = require("data.classes")
+local quirks = require("data.quirks")
+local injuries = require("data.injuries")
+local afflictions = require("data.afflictions")
+
+local profile_service = require("services.profile_service")
+local save_service = require("services.save_service")
+
+local SWIPE_THRESHOLD = 135
+local TAP_THRESHOLD = 30
+local SCREEN_WIDTH = 1080
+local ANIMATION_DURATION = 0.18
+
+local TOUCH = hash("touch")
+local PREVIOUS = hash("previous")
+local NEXT = hash("next")
+local CONFIRM = hash("confirm")
+
+local function append_conditions(lines, ids, definitions)
+    for _, id in ipairs(ids or {}) do
+        local definition = definitions[id]
+
+        if definition then
+            lines[#lines + 1] = definition.name
+        end
+    end
+end
+
+local function refresh(self)
+    local candidates = self.profile.initial_candidates
+    local character = candidates[self.selected_index]
+
+    if not character then
+        return
+    end
+
+    local class = classes.definitions[character.class]
+
+    gui.set_text(
+        self.nodes.character_class,
+        class.name
+    )
+
+    local lines = {}
+
+    append_conditions(
+        lines,
+        character.negative_quirks,
+        quirks.definitions
+    )
+
+    append_conditions(
+        lines,
+        character.injuries,
+        injuries.definitions
+    )
+
+    append_conditions(
+        lines,
+        character.afflictions,
+        afflictions.definitions
+    )
+
+    gui.set_text(
+        self.nodes.conditions_text,
+        table.concat(lines, "\n")
+    )
+
+    gui.set_enabled(
+        self.nodes.conditions_text,
+        #lines > 0
+    )
+end
+
+local function set_offset(self, offset)
+    local position = vmath.vector3(self.container_origin)
+    position.x = position.x + offset
+
+    gui.set_position(
+        self.nodes.character_container,
+        position
+    )
+end
+
+local function animate_offset(self, offset, callback)
+    local position = vmath.vector3(self.container_origin)
+    position.x = position.x + offset
+
+    gui.animate(
+        self.nodes.character_container,
+        gui.PROP_POSITION,
+        position,
+        gui.EASING_OUTQUAD,
+        ANIMATION_DURATION,
+        0,
+        callback
+    )
+end
+
+local function reset_position(self)
+    self.animating = true
+
+    animate_offset(self, 0, function()
+        self.animating = false
+    end)
+end
+
+local function navigate(self, direction)
+    if self.animating
+        or not self.profile
+        or self.profile.initial_selection_completed then
+        return
+    end
+
+    local count = #self.profile.initial_candidates
+
+    if count <= 1 then
+        reset_position(self)
+        return
+    end
+
+    local next_index =
+        ((self.selected_index - 1 + direction) % count) + 1
+
+    self.animating = true
+
+    animate_offset(
+        self,
+        -direction * SCREEN_WIDTH,
+        function()
+            self.selected_index = next_index
+
+            refresh(self)
+
+            set_offset(
+                self,
+                direction * SCREEN_WIDTH
+            )
+
+            animate_offset(self, 0, function()
+                self.animating = false
+            end)
+        end
+    )
+end
+
+local function confirm(self)
+    if self.animating
+        or not self.profile
+        or self.profile.initial_selection_completed then
+        return
+    end
+
+    local candidates = self.profile.initial_candidates
+    local character = candidates[self.selected_index]
+
+    if not character then
+        return
+    end
+
+    local roster = self.profile.company.roster
+
+    roster[#roster + 1] = character
+
+    self.profile.initial_selection_completed = true
+    self.profile.initial_candidates = {}
+
+    local success, err = save_service.save(self.profile)
+
+    if not success then
+        roster[#roster] = nil
+
+        self.profile.initial_selection_completed = false
+        self.profile.initial_candidates = candidates
+
+        print("Save failed: " .. tostring(err))
+        return
+    end
+
+    gui.set_text(
+        self.nodes.confirm_label,
+        "ADVENTURER SELECTED"
+    )
+
+    print("Selected character: " .. character.name)
+    print("Class: " .. character.class)
+    print("Profile saved successfully")
+end
+
+function init(self)
+    msg.post(".", "acquire_input_focus")
+
+    self.nodes = {
+        character_container =
+            gui.get_node("character_container"),
+
+        character_class =
+            gui.get_node("character_class"),
+
+        conditions_text =
+            gui.get_node("conditions_text"),
+
+        confirm_button =
+            gui.get_node("confirm_button"),
+
+        confirm_label =
+            gui.get_node("confirm_label")
+    }
+
+    self.container_origin = gui.get_position(
+        self.nodes.character_container
+    )
+
+    self.selected_index = 1
+    self.animating = false
+    self.dragging = false
+
+    local profile, err = save_service.load()
+
+    if not profile then
+        if err ~= "not_found" then
+            print("Profile load failed: " .. tostring(err))
+            return
+        end
+
+        profile = profile_service.create()
+
+        local success, save_error =
+            save_service.save(profile)
+
+        if not success then
+            print("Save failed: " .. tostring(save_error))
+            return
+        end
+
+        print("New player profile created")
+    else
+        print("Existing player profile loaded")
+    end
+
+    self.profile = profile
+
+    if profile.initial_selection_completed then
+        gui.set_text(
+            self.nodes.confirm_label,
+            "ADVENTURER ALREADY SELECTED"
+        )
+
+        print("Initial selection already completed")
+        return
+    end
+
+    refresh(self)
+end
+
+function on_input(self, action_id, action)
+    if not self.profile
+        or self.profile.initial_selection_completed
+        or self.animating then
+        return
+    end
+
+    if action_id == PREVIOUS and action.pressed then
+        if not self.dragging then
+            navigate(self, -1)
+        end
+        return true
+
+    elseif action_id == NEXT and action.pressed then
+        if not self.dragging then
+            navigate(self, 1)
+        end
+        return true
+
+    elseif action_id == CONFIRM and action.pressed then
+        if not self.dragging then
+            confirm(self)
+        end
+        return true
+    end
+
+    if action_id == TOUCH and action.pressed then
+        self.dragging = true
+        self.start_x = action.x
+        self.start_y = action.y
+
+        self.started_on_confirm = gui.pick_node(
+            self.nodes.confirm_button,
+            action.x,
+            action.y
+        )
+
+        return true
+    end
+
+    if self.dragging and action.x and action.y then
+        local dx = action.x - self.start_x
+        local dy = action.y - self.start_y
+
+        if action_id == TOUCH and action.released then
+            self.dragging = false
+
+            if self.started_on_confirm then
+                if math.abs(dx) < TAP_THRESHOLD
+                    and math.abs(dy) < TAP_THRESHOLD
+                    and gui.pick_node(
+                        self.nodes.confirm_button,
+                        action.x,
+                        action.y
+                    ) then
+
+                    confirm(self)
+                end
+
+                reset_position(self)
+
+            elseif math.abs(dx) >= SWIPE_THRESHOLD
+                and math.abs(dx) > math.abs(dy) then
+
+                if dx < 0 then
+                    navigate(self, 1)
+                else
+                    navigate(self, -1)
+                end
+            else
+                reset_position(self)
+            end
+
+            return true
+        end
+
+        if not self.started_on_confirm then
+            local offset = math.max(
+                -SCREEN_WIDTH,
+                math.min(SCREEN_WIDTH, dx)
+            )
+
+            set_offset(self, offset)
+        end
+
+        return true
+    end
+end
+
+function final(self)
+    msg.post(".", "release_input_focus")
+end
