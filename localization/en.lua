@@ -132,4 +132,5 @@ return {
     ["ui.treatment_stress"]="Stress relief",
     ["ui.treatment_experience"]="Realize experience",
     ["error.treatment_unavailable"]="Treatment unavailable",
+    ["error.building_occupied"]="This building is already treating an adventurer",
 }
