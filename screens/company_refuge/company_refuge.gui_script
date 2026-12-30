@@ -47,6 +47,7 @@ local function button(self,x,y,w,h,value,fn)
     self.buttons[#self.buttons+1]={node=n,fn=fn}
 end
 local function page(self,name)
+    if name=="building" and self.page~="building" then self.building_parent=self.page end
     self.page=name
     self.notice=""
     render(self)
@@ -80,6 +81,11 @@ end
 render=function(self)
     if self.slide_group then
         for i=self.slide_first,self.slide_last do gui.set_parent(self.nodes[i],nil,true) end
+    end
+    if self.clip then
+        for _,n in ipairs(self.nodes) do gui.set_parent(n,nil,true) end
+        gui.delete_node(self.clip)
+        self.clip=nil
     end
     for i=#self.nodes,1,-1 do gui.delete_node(self.nodes[i]) end
     self.nodes={};self.buttons={};self.slide_first=nil;self.slide_last=nil;self.slide_group=nil
@@ -161,7 +167,7 @@ render=function(self)
     elseif self.page=="dungeon" then
         label(self,540,1000,"Dungeon selection not implemented yet")
     end
-    if self.page~="hub" then button(self,540,45,340,70,"BACK",function() page(self,self.page=="building" and "town" or "hub") end) end
+    if self.page~="hub" then label(self,540,45,"Swipe up to return",1.1) end
     if self.notice~="" then label(self,540,340,self.notice,1.2) end
     if self.slide_first and self.slide_last then
         local group=gui.new_box_node(vmath.vector3(),vmath.vector3(1,1,0))
@@ -169,6 +175,13 @@ render=function(self)
         for i=self.slide_first,self.slide_last do gui.set_parent(self.nodes[i],group,true) end
         self.nodes[#self.nodes+1]=group
         self.slide_group=group
+    end
+    self.clip=gui.new_box_node(vmath.vector3(0,0,0),vmath.vector3(1080,1920,0))
+    gui.set_pivot(self.clip,gui.PIVOT_SW)
+    gui.set_clipping_mode(self.clip,gui.CLIPPING_MODE_STENCIL)
+    gui.set_clipping_visible(self.clip,false)
+    for _,n in ipairs(self.nodes) do
+        if not gui.get_parent(n) then gui.set_parent(n,self.clip,true) end
     end
 end
 function init(self)
@@ -203,6 +216,10 @@ end
 function on_input(self,id,a)
     if not self.page then return end
     if self.animating then return true end
+    if id==hash("name_cancel") and a.pressed and self.page~="hub" then
+        page(self,self.page=="building" and (self.building_parent or "town") or "hub")
+        return true
+    end
     if id==hash("touch") and a.pressed then self.x=a.x;self.y=a.y;self.drag_card=self.slide_group and a.y>350 and a.y<1650;return true end
     if id==hash("touch") and a.released and self.x then
         local dx,dy=a.x-self.x,a.y-self.y
@@ -211,8 +228,7 @@ function on_input(self,id,a)
         if math.abs(dy)>=carousel.threshold and math.abs(dy)>math.abs(dx) then
             if self.slide_group then carousel.move(self.slide_group,vmath.vector3(),0) end
             if self.page=="hub" then page(self,dy>0 and "roster" or "town")
-            elseif self.page=="town" and dy>0 then page(self,"hub")
-            elseif self.page=="roster" and dy<0 then page(self,"hub") end
+            elseif dy>0 then page(self,self.page=="building" and (self.building_parent or "town") or "hub") end
             return true
         end
         if self.drag_card and direction then
@@ -236,8 +252,9 @@ function on_input(self,id,a)
         end
         return true
     end
-    if self.x and self.drag_card and self.slide_group and a.x then
-        carousel.move(self.slide_group,vmath.vector3(),carousel.offset(a.x-self.x))
+    if self.x and self.drag_card and self.slide_group and a.x and a.y then
+        local dx,dy=a.x-self.x,a.y-self.y
+        carousel.move(self.slide_group,vmath.vector3(),math.abs(dx)>math.abs(dy) and carousel.offset(dx) or 0)
         return true
     end
 end
