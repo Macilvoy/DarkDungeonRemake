@@ -1,0 +1,13 @@
+# Defold generated files
+/build/
+/.internal/
+/.editor_settings
+/.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*
+!.env.example
+/dark_dungeon_profile
+/dark_dungeon_profile_backup
+
