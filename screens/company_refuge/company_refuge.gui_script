@@ -208,6 +208,13 @@ function on_input(self,id,a)
         local dx,dy=a.x-self.x,a.y-self.y
         local x,y=self.x,self.y;self.x=nil
         local direction=carousel.direction(dx,dy)
+        if math.abs(dy)>=carousel.threshold and math.abs(dy)>math.abs(dx) then
+            if self.slide_group then carousel.move(self.slide_group,vmath.vector3(),0) end
+            if self.page=="hub" then page(self,dy>0 and "town" or "roster")
+            elseif self.page=="town" and dy<0 then page(self,"hub")
+            elseif self.page=="roster" and dy>0 then page(self,"hub") end
+            return true
+        end
         if self.drag_card and direction then
             local key=self.page=="roster" and "index" or "recruit_index"
             local count=self.page=="roster" and #self.profile.company.roster or #(self.profile.company.recruit_candidates or {})
@@ -215,9 +222,7 @@ function on_input(self,id,a)
         end
         if self.slide_group then carousel.move(self.slide_group,vmath.vector3(),0) end
         if direction then
-            if self.page=="hub" then page(self,dx<0 and "town" or "roster")
-            elseif self.page=="town" and dx>0 then page(self,"hub")
-            elseif self.page=="building" and self.building=="Stagecoach" then
+            if self.page=="building" and self.building=="Stagecoach" then
                 local count=#(self.profile.company.recruit_candidates or {})
                 if count>1 then slide(self,direction,count,"recruit_index") end
             elseif self.page=="roster" then
