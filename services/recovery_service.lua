@@ -16,6 +16,18 @@ local function commit(p,d)
     for k,v in pairs(d) do p[k]=v end
     return true
 end
+function M.needs(c,building)
+    if building=="Sanitarium" then
+        for _,id in ipairs(c.injuries or {}) do
+            if injuries[id] and injuries[id].treatable then return true end
+        end
+    elseif building=="Inn" then
+        return c.experience>=rules.Inn.experience_per_level
+    elseif building=="Tavern" or building=="Chapel" then
+        return c.survival.stress>0 or #(c.negative_quirks or {})>0 or #(c.afflictions or {})>0
+    end
+    return false
+end
 function M.start(p,id,building,now)
     local rule=rules[building]
     if not rule then return false,"error.unknown_service" end
@@ -31,7 +43,7 @@ function M.start(p,id,building,now)
             elseif building=="Inn" then
                 if c.experience<rule.experience_per_level then return false,"error.not_enough_unrealized_experience" end
             elseif building=="Tavern" or building=="Chapel" then
-                if c.survival.stress<=0 then return false,"error.no_stress_to_relieve" end
+                if not M.needs(c,building) then return false,"error.no_stress_to_relieve" end
             end
             d.company.gold=d.company.gold-rule.price
             c.busy=true
@@ -64,6 +76,8 @@ function M.complete(p,now)
                     c.survival.mind=s.max_mind
                 else
                     c.survival.stress=math.max(0,c.survival.stress-rule.stress)
+                    if #(c.afflictions or {})>0 then table.remove(c.afflictions,1)
+                    elseif #(c.negative_quirks or {})>0 then table.remove(c.negative_quirks,1) end
                 end
             end
             c.recovery=nil
