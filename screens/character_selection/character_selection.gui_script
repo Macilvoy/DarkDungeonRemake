@@ -1,3 +1,4 @@
+local carousel = require("systems.carousel")
 local classes = require("data.classes")
 local quirks = require("data.quirks")
 local injuries = require("data.injuries")
@@ -103,28 +104,10 @@ local function refresh(self)
 end
 
 local function set_offset(self, offset)
-    local position = vmath.vector3(self.container_origin)
-    position.x = position.x + offset
-
-    gui.set_position(
-        self.nodes.character_container,
-        position
-    )
+    carousel.move(self.nodes.character_container,self.container_origin,offset)
 end
-
 local function animate_offset(self, offset, callback)
-    local position = vmath.vector3(self.container_origin)
-    position.x = position.x + offset
-
-    gui.animate(
-        self.nodes.character_container,
-        gui.PROP_POSITION,
-        position,
-        gui.EASING_OUTQUAD,
-        ANIMATION_DURATION,
-        0,
-        callback
-    )
+    carousel.animate(self.nodes.character_container,self.container_origin,offset,callback)
 end
 
 local function reset_position(self)
@@ -150,7 +133,7 @@ local function navigate(self, direction)
     end
 
     local next_index =
-        ((self.selected_index - 1 + direction) % count) + 1
+        carousel.index(self.selected_index,direction,count)
 
     self.animating = true
 
@@ -408,8 +391,7 @@ function on_input(self, action_id, action)
 
                 set_offset(self, 0)
 
-            elseif math.abs(dx) >= SWIPE_THRESHOLD
-                and math.abs(dx) > math.abs(dy) then
+            elseif carousel.direction(dx,dy) then
 
                 if dx < 0 then
                     navigate(self, 1)
@@ -424,10 +406,7 @@ function on_input(self, action_id, action)
         end
 
         if not self.started_on_confirm then
-            local offset = math.max(
-                -SCREEN_WIDTH,
-                math.min(SCREEN_WIDTH, dx)
-            )
+            local offset = carousel.offset(dx)
 
             set_offset(self, offset)
         end
