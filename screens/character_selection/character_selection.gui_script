@@ -24,17 +24,26 @@ local function refresh_name(self)
     gui.set_text(self.nodes.name_text, self.name_draft == "" and "Enter name" or self.name_draft)
 end
 local function close_name(self)
-    gui.hide_keyboard()
+    if html5 then
+        html5.run("var e=document.getElementById('dd-name-entry');if(e)e.remove();window.ddNameResult='';")
+    else
+        gui.hide_keyboard()
+    end
     self.naming = false
     gui.set_enabled(self.nodes.naming_overlay, false)
 end
 local function open_name(self)
     self.naming = true
+    self.web_retry = false
     self.name_draft = ""
     gui.set_enabled(self.nodes.naming_overlay, true)
     gui.set_text(self.nodes.name_error, "")
     refresh_name(self)
-    gui.show_keyboard(gui.KEYBOARD_TYPE_DEFAULT, false)
+    if html5 then
+        html5.run([==[(function(){var old=document.getElementById('dd-name-entry');if(old)old.remove();var root=document.createElement('div');root.id='dd-name-entry';root.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;';var form=document.createElement('form');form.style.cssText='background:#211d19;color:#d6c5a5;padding:24px;width:min(80%,360px);box-sizing:border-box;text-align:center;font:18px serif;';var label=document.createElement('label');label.textContent='Name your adventurer';var input=document.createElement('input');input.type='text';input.autocomplete='off';input.placeholder='Enter name';input.style.cssText='display:block;width:100%;box-sizing:border-box;font-size:18px;margin:16px 0;padding:12px;';label.appendChild(input);form.appendChild(label);var error=document.createElement('div');error.style.color='#c98b80';form.appendChild(error);var ok=document.createElement('button');ok.textContent='CONFIRM';ok.type='submit';var cancel=document.createElement('button');cancel.textContent='Cancel';cancel.type='button';for(var b of [ok,cancel]){b.style.cssText='display:block;width:100%;padding:12px;margin-top:8px;background:#554632;color:#fff;border:0;font-size:16px';form.appendChild(b);}root.appendChild(form);(document.fullscreenElement||document.body).appendChild(root);window.ddNameResult='';form.onsubmit=function(e){e.preventDefault();var v=input.value.trim();if(!v||Array.from(v).length>24||/[\x00-\x1f\x7f]/.test(v)){error.textContent='Enter 1–24 characters';return;}window.ddNameResult='ok:'+v;root.remove();};cancel.onclick=function(){window.ddNameResult='cancel';root.remove();};for(var ev of ['keydown','keyup','keypress','pointerdown','pointerup','touchstart','touchend','click'])root.addEventListener(ev,function(e){e.stopPropagation();});input.focus();return 'ready';})()]==])
+    else
+        gui.show_keyboard(gui.KEYBOARD_TYPE_DEFAULT, false)
+    end
 end
 
 local function append_conditions(lines, ids, definitions)
@@ -288,8 +297,27 @@ function init(self)
     refresh(self)
 end
 
+function update(self, dt)
+    if html5 and self.naming then
+        local result = html5.run("window.ddNameResult || ''")
+        if result == "cancel" then
+            close_name(self)
+        elseif result and result:sub(1, 3) == "ok:" then
+            self.name_draft = result:sub(4)
+            html5.run("window.ddNameResult='';")
+            refresh_name(self)
+            confirm(self)
+            if self.naming then
+                -- Save failed: retain draft and permit retry in the game modal.
+                self.web_retry = true
+            end
+        end
+    end
+end
+
 function on_input(self, action_id, action)
     if self.naming then
+        if html5 and not self.web_retry then return true end
         if action_id == TEXT and action.text then
             local draft = self.name_draft .. action.text:gsub("%c", "")
             if length(draft) <= 24 then self.name_draft = draft end
@@ -304,7 +332,9 @@ function on_input(self, action_id, action)
         elseif action_id == TOUCH and action.released then
             if gui.pick_node(self.nodes.name_cancel_button, action.x, action.y) then close_name(self)
             elseif gui.pick_node(self.nodes.name_confirm_button, action.x, action.y) then confirm(self)
-            elseif gui.pick_node(self.nodes.name_input, action.x, action.y) then gui.show_keyboard(gui.KEYBOARD_TYPE_DEFAULT, false) end
+            elseif gui.pick_node(self.nodes.name_input, action.x, action.y) then
+                if html5 then open_name(self) else gui.show_keyboard(gui.KEYBOARD_TYPE_DEFAULT, false) end
+            end
         end
         return true
     end
@@ -397,6 +427,6 @@ function on_input(self, action_id, action)
 end
 
 function final(self)
-    if self.naming then gui.hide_keyboard() end
+    if self.naming then close_name(self) end
     msg.post(".", "release_input_focus")
 end
