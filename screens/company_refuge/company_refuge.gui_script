@@ -226,6 +226,14 @@ function on_message(self,id)
             if c.alive and not c.busy then choose(self,c);break end
         end
     end
+    -- Temporary development grant; applied once per profile in debug builds only.
+    if sys.get_engine_info().is_debug and not self.profile.company.dev_gold_granted then
+        local c=self.profile.company
+        local old=c.gold
+        c.gold=c.gold+10000
+        c.dev_gold_granted=true
+        if not save.save(self.profile) then c.gold=old;c.dev_gold_granted=nil end
+    end
     recovery.complete(self.profile,os.time())
     self.page="hub"
     render(self)
