@@ -146,5 +146,120 @@ nodes {
   inherit_alpha: true
   font_size: 32.0
 }
+nodes {
+ position { x: 540 y: 960 }
+ size { x: 1080 y: 1920 }
+ color { x: 0 y: 0 z: 0 w: 0.85 }
+ type: TYPE_BOX
+ id: "naming_overlay"
+ 
+ size_mode: SIZE_MODE_MANUAL
+ inherit_alpha: false
+ enabled: false
+}
+nodes {
+ position { x: 0 y: 0 }
+ size { x: 920 y: 600 }
+ color { x: 0.13 y: 0.11 z: 0.1 w: 1 }
+ type: TYPE_BOX
+ id: "naming_panel"
+ parent: "naming_overlay"
+ size_mode: SIZE_MODE_MANUAL
+ inherit_alpha: false
+ 
+}
+nodes {
+ position { x: 0 y: 220 }
+ scale { x: 1.8 y: 1.8 z: 1 }
+ size { x: 500 y: 80 }
+ type: TYPE_TEXT
+ id: "naming_title"
+ parent: "naming_panel"
+ font: "ui"
+ text: "Name your adventurer"
+ color { x: 0.84 y: 0.77 z: 0.65 }
+ inherit_alpha: false
+}
+nodes {
+ position { x: 0 y: 70 }
+ size { x: 800 y: 110 }
+ color { x: 0.075 y: 0.07 z: 0.06 w: 1 }
+ type: TYPE_BOX
+ id: "name_input"
+ parent: "naming_panel"
+ size_mode: SIZE_MODE_MANUAL
+ inherit_alpha: false
+ 
+}
+nodes {
+ position { x: 0 y: 0 }
+ scale { x: 1.5 y: 1.5 z: 1 }
+ size { x: 500 y: 80 }
+ type: TYPE_TEXT
+ id: "name_text"
+ parent: "name_input"
+ font: "ui"
+ text: "Enter name"
+ color { x: 0.84 y: 0.77 z: 0.65 }
+ inherit_alpha: false
+}
+nodes {
+ position { x: 0 y: -90 }
+ size { x: 800 y: 110 }
+ color { x: 0.33 y: 0.27 z: 0.19 w: 1 }
+ type: TYPE_BOX
+ id: "name_confirm_button"
+ parent: "naming_panel"
+ size_mode: SIZE_MODE_MANUAL
+ inherit_alpha: false
+ 
+}
+nodes {
+ position { x: 0 y: 0 }
+ scale { x: 1.5 y: 1.5 z: 1 }
+ size { x: 500 y: 80 }
+ type: TYPE_TEXT
+ id: "name_confirm_label"
+ parent: "name_confirm_button"
+ font: "ui"
+ text: "CONFIRM"
+ color { x: 0.84 y: 0.77 z: 0.65 }
+ inherit_alpha: false
+}
+nodes {
+ position { x: 0 y: -230 }
+ size { x: 800 y: 90 }
+ color { x: 0.13 y: 0.11 z: 0.1 w: 1 }
+ type: TYPE_BOX
+ id: "name_cancel_button"
+ parent: "naming_panel"
+ size_mode: SIZE_MODE_MANUAL
+ inherit_alpha: false
+ 
+}
+nodes {
+ position { x: 0 y: 0 }
+ scale { x: 1.5 y: 1.5 z: 1 }
+ size { x: 500 y: 80 }
+ type: TYPE_TEXT
+ id: "name_cancel_label"
+ parent: "name_cancel_button"
+ font: "ui"
+ text: "Cancel"
+ color { x: 0.84 y: 0.77 z: 0.65 }
+ inherit_alpha: false
+}
+nodes {
+ position { x: 0 y: -15 }
+ scale { x: 1.1 y: 1.1 z: 1 }
+ size { x: 500 y: 80 }
+ type: TYPE_TEXT
+ id: "name_error"
+ parent: "naming_panel"
+ font: "ui"
+ text: ""
+ color { x: 0.84 y: 0.77 z: 0.65 }
+ inherit_alpha: false
+}
 material: "/builtins/materials/gui.material"
 adjust_reference: ADJUST_REFERENCE_PARENT
