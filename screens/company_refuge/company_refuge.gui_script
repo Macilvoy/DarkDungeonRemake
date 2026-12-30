@@ -106,8 +106,6 @@ render=function(self)
             button(self,540,250,900,90,c.alive and not c.busy and "SELECT ADVENTURER" or "UNAVAILABLE",function()
                 if c.alive and not c.busy and choose(self,c) then page(self,"hub") else render(self) end
             end)
-            button(self,220,130,300,80,"Previous",function() self.index=(self.index-2)%#roster+1;render(self) end)
-            button(self,860,130,300,80,"Next",function() self.index=self.index%#roster+1;render(self) end)
         else label(self,540,950,"No recruited adventurers") end
     elseif self.page=="building" then
         if self.building=="Stagecoach" and self.profile.company.economy_initialized then
@@ -133,8 +131,6 @@ render=function(self)
                     self.notice=ok and "Adventurer recruited" or err
                     render(self)
                 end)
-                button(self,220,130,300,80,"Previous",function() self.recruit_index=(self.recruit_index-2)%#list+1;render(self) end)
-                button(self,860,130,300,80,"Next",function() self.recruit_index=self.recruit_index%#list+1;render(self) end)
             end
         elseif self.building=="Town Hall" then
             local rank=company.rank(self.profile)
@@ -187,10 +183,16 @@ function on_input(self,id,a)
         if math.abs(dx)>135 and math.abs(dx)>math.abs(dy) then
             if self.page=="hub" then page(self,dx<0 and "town" or "roster")
             elseif self.page=="town" and dx>0 then page(self,"hub")
+            elseif self.page=="building" and self.building=="Stagecoach" then
+                local count=#(self.profile.company.recruit_candidates or {})
+                if count>1 then
+                    self.recruit_index=((self.recruit_index or 1)-1+(dx<0 and 1 or -1))%count+1
+                    render(self)
+                end
             elseif self.page=="roster" then
                 local count=#self.profile.company.roster
                 if count>1 then self.index=(self.index-1+(dx<0 and 1 or -1))%count+1;render(self)
-                elseif dx<0 then page(self,"hub") end
+                end
             end
         elseif math.abs(dx)<35 and math.abs(dy)<35 then
             for _,b in ipairs(self.buttons) do
