@@ -24,7 +24,7 @@ function M.needs(c,building)
     elseif building=="Inn" then
         return c.experience>=rules.Inn.experience_per_level
     elseif building=="Tavern" or building=="Chapel" then
-        return c.survival.stress>0 or #(c.negative_quirks or {})>0 or #(c.afflictions or {})>0
+        return c.survival.stress>0 or #(c[rules[building].condition_category] or {})>0
     end
     return false
 end
@@ -34,7 +34,7 @@ function M.start(p,id,building,now)
     local d=copy(p)
     for _,c in ipairs(d.company.roster) do
         if c.id==id then
-            if not c.alive or c.busy then return false,"error.adventurer_unavailable" end
+            if not c.alive or c.busy or c.recovery then return false,"error.adventurer_unavailable" end
             if d.company.gold<rule.price then return false,"error.not_enough_gold" end
             if building=="Sanitarium" then
                 local found=false
@@ -47,7 +47,7 @@ function M.start(p,id,building,now)
             end
             d.company.gold=d.company.gold-rule.price
             c.busy=true
-            c.recovery={building=building,ends_at=now+rule.duration}
+            c.recovery={building=building,ends_at=now+rule.duration,stress=rule.stress,condition_category=rule.condition_category}
             return commit(p,d)
         end
     end
@@ -75,9 +75,9 @@ function M.complete(p,now)
                     c.survival.health=s.max_health
                     c.survival.mind=s.max_mind
                 else
-                    c.survival.stress=math.max(0,c.survival.stress-rule.stress)
-                    if #(c.afflictions or {})>0 then table.remove(c.afflictions,1)
-                    elseif #(c.negative_quirks or {})>0 then table.remove(c.negative_quirks,1) end
+                    c.survival.stress=math.max(0,c.survival.stress-(job.stress or rule.stress))
+                    local category=job.condition_category or rule.condition_category
+                    if category and #(c[category] or {})>0 then table.remove(c[category],1) end
                 end
             end
             c.recovery=nil
