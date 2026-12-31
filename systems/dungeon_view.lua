@@ -1,5 +1,5 @@
 -- Presentation-only perspective camera. The expedition owns tile traversal.
-local M={width=1000,height=1110,x=540,y=1050,step_duration=.42,tile_length=2.8,eye=1.42,focal=.82}
+local M={width=1000,height=1060,x=540,y=1020,step_duration=.42,tile_length=2.8,eye=1.42,focal=.82}
 local props={chest=true,trap=true,shrine=true,locked_door=true,exit=true,relic=true,cursed_object=true,camp=true,merchant=true,stranger=true}
 local enemy_ids={crypt_guardian=true,restless_dead=true,cave_crawler=true,cave_bat=true,sewer_abomination=true,plague_rat=true,woodland_horror=true,thorn_beast=true,boss_crypt=true,boss_caverns=true,boss_sewers=true,boss_woods=true}
 function M.enemy_frame(id) return enemy_ids[id] and id or "crypt_guardian" end
