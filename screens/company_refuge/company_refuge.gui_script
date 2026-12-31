@@ -858,6 +858,7 @@ render=function(self)
                             expedition_label(self,540,604-(i-1)*26,summary[i]..(summary[i+1] and (" | "..summary[i+1]) or ""),2.0,900)
                         end
                     end
+                    if e.refused_action then expedition_label(self,540,475,L.t("ui.action_refused"),2.7,940) end
                     if e.combat_log then expedition_label(self,540,397,L.t("ui.damage_dealt").." "..e.combat_log.damage.." | "..L.t("ui.damage_received").." "..e.combat_log.received,2.3) end
                     local targets=expedition.targets(e.enemy)
                     local valid=false for _,part in ipairs(targets) do if part==self.combat_part then valid=true end end
