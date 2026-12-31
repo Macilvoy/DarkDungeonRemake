@@ -3,6 +3,7 @@ local save=require("services.save_service")
 local stats=require("systems.stat_calculator")
 local injuries=require("data.injuries").definitions
 local M={}
+local skills=require("data.skills")
 local categories={injuries=injuries,negative_quirks=require("data.quirks").definitions,afflictions=require("data.afflictions").definitions}
 local severity={damaged_knee=2,fractured_arm=3,damaged_ribs=3,claustrophobic=2,cowardly=2,clumsy=1,frail=3,nervous=1,paranoia=3,hopelessness=3,irrationality=2,masochism=3}
 function M.options(c,building)
@@ -22,6 +23,16 @@ function M.options(c,building)
     if rule.stress and c.survival.stress>0 then
         local level=math.max(1,math.ceil(math.min(c.survival.stress,rule.stress)/20))
         result[#result+1]={id="stress",category="stress",severity=level,price=math.ceil(rule.price*level/2),duration=math.ceil(rule.duration*level/2),stress=rule.stress}
+    end
+    if building=="Guild" then
+        local known={}
+        for _,id in ipairs(c.skills or {}) do known[id]=true end
+        for i,id in ipairs(skills[c.class] or {}) do
+            local level=known[id] and ((c.skill_levels or {})[id] or 1) or 0
+            if level<3 and c.level>=math.max(i>2 and 2 or 1,level+1) then
+                result[#result+1]={id=id,category="skill",price=rule.price*(level+1),duration=rule.duration*(level+1),target_level=level+1}
+            end
+        end
     end
     if building=="Inn" and c.experience>=rule.experience_per_level then
         result[#result+1]={id="experience",category="experience",price=rule.price,duration=rule.duration}
@@ -66,7 +77,7 @@ function M.start(p,id,building,now,treatment_id)
             if d.company.gold<treatment.price then return false,"error.not_enough_gold" end
             d.company.gold=d.company.gold-treatment.price
             c.busy=true
-            c.recovery={building=building,ends_at=now+treatment.duration,treatment_id=treatment.id,condition_category=treatment.category,stress=treatment.stress,price=treatment.price}
+            c.recovery={building=building,ends_at=now+treatment.duration,treatment_id=treatment.id,condition_category=treatment.category,stress=treatment.stress,price=treatment.price,target_level=treatment.target_level}
             return commit(p,d)
         end
     end
@@ -80,7 +91,14 @@ function M.complete(p,now)
         if job and now>=job.ends_at then
             local rule=rules[job.building]
             if rule and c.alive then
-                if job.treatment_id and categories[job.condition_category] then
+                if job.condition_category=="skill" then
+                    c.skills=c.skills or {}
+                    c.skill_levels=c.skill_levels or {}
+                    local known=false
+                    for _,id in ipairs(c.skills) do if id==job.treatment_id then known=true end end
+                    if not known then c.skills[#c.skills+1]=job.treatment_id end
+                    c.skill_levels[job.treatment_id]=job.target_level
+                elseif job.treatment_id and categories[job.condition_category] then
                     local list=c[job.condition_category] or {}
                     for i,id in ipairs(list) do
                         if id==job.treatment_id then table.remove(list,i);break end
