@@ -137,6 +137,18 @@ function M.calculate(character)
         stats[name] = modified(name, value)
     end
 
+    -- Hunger penalties apply to final combat stats, including equipment bonuses.
+    local hunger=clamp((character.survival or {}).hunger or 0,0,100)
+    local tier=math.floor(hunger/20)+1
+    local power=({1,.90,.75,.60,.40,.25})[tier]
+    local precision=({1,.90,.80,.65,.50,.35})[tier]
+    local speed=({1,.95,.85,.70,.55,.40})[tier]
+    stats.attack=stats.attack*power
+    stats.magic_attack=stats.magic_attack*power
+    stats.accuracy=stats.accuracy*precision
+    stats.dodge=stats.dodge*precision
+    stats.speed=stats.speed*speed
+
     local percentage_stats = {
         "accuracy",
         "dodge",
