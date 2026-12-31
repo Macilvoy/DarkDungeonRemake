@@ -1,5 +1,6 @@
 -- Generated from JSON; do not edit.
 return {
+    ["ui.action_refused"] = "Mental breakdown: action refused",
     ["ui.new_condition"] = "New condition",
     ["ui.positive_condition"] = "Positive condition",
  ["item.torch"]="Torch",
