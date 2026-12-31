@@ -397,4 +397,5 @@ return {
     ["rarity.3"]="Rare",
     ["rarity.4"]="Epic",
     ["rarity.5"]="Legendary",
+    ["ui.treatment_rest"]="Rest and recover",
 }
