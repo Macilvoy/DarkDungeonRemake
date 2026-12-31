@@ -141,6 +141,11 @@ function M.render(scene,w,h,flicker)
         local section=floor(z/view.tile_length)
         local variation=.82+.30*hash(section,face,biome_seed)
         local weathering=1-.13*max(0,sin(z*.73+biome_seed)*cos(y*2.1+x))
+        -- Damp lower masonry and pooled floor moisture in the sewer biome.
+        if scene.biome=="sewers" then
+            if face==1 and y<.65 then weathering=weathering*(.72+.12*y/.65) end
+            if face==2 then weathering=weathering*(.88+.12*sin(z*3+x*5)^2) end
+        end
         local shade=attenuation*(.07+.93*fog)*shape*p[5]*1.95*variation*weathering
         local ambient=light/100*1.6
         result[i]=char(
