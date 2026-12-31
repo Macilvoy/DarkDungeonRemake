@@ -423,7 +423,16 @@ function M.extinguish(p)
   e.torch=0;return true
  end)
 end
-function M.advance(p,approach)
+function M.stealth_chance(c,torch,awareness)
+ local st=stats.calculate(c)
+ local a=st.attributes
+ local base=15+a.perception+a.agility*.8+(c.class=="rogue" and 5 or 0)+(((c.skill_levels or {}).ambush or 1)-1)*5-((c.equipment or {}).armor=="chainmail" and 8 or 0)
+ local light=math.max(0,math.min(100,torch or 100))
+ local multiplier=light==0 and 0 or math.ceil(light/25)/4
+ local alert=awareness=="alerted" and 0 or awareness=="suspicious" and .5 or 1
+ return math.floor(math.max(0,math.min(80,base))*multiplier*alert)
+end
+function M.advance(p)
  return change(p,function(d)
   local e=d.expedition
   local c=M.character(d)
@@ -447,7 +456,7 @@ function M.advance(p,approach)
   -- Repeated exposure along a straight corridor can escalate awareness.
   local look=e.layout.nodes[next_id]
   local perception=stats.calculate(c).attributes.perception
-  local detection=math.max(.05,math.min(.9,.25+(e.torch or 100)/250+(approach=="sneak" and -.25 or .1)-perception/100))
+  local detection=math.max(.05,math.min(.9,.25+(e.torch or 100)/250+-M.stealth_chance(c,e.torch)/200-perception/100))
   for distance=1,4 do
    if not look or look.kind=="junction" or not look.next then break end
    local ahead=e.layout.nodes[look.next]
@@ -472,9 +481,9 @@ function M.advance(p,approach)
    e.enemy.max_health=e.enemy.health;e.cooldowns={}
    anatomy(e.enemy,rng,e.layout and e.layout.rank or 1)
    local st=stats.calculate(c)
-   local hero=math.max(0,math.min(80,({25,20,15,10,5})[light]+st.attributes.perception-10+(approach=="sneak" and 12 or 0)+(c.class=="rogue" and 5 or 0)-((c.equipment or {}).armor=="chainmail" and 8 or 0)))
+   local hero=M.stealth_chance(c,e.torch,tile.awareness)
    local foe=math.max(0,math.min(100-hero,({5,10,20,35,50})[light]+10-st.attributes.perception))
-   if tile.awareness=="alerted" then hero=0;foe=math.min(100,foe+20) elseif tile.awareness=="suspicious" then hero=math.floor(hero*.5);foe=math.min(100-hero,foe+10) end
+   if tile.awareness=="alerted" then hero=0;foe=math.min(100,foe+20) elseif tile.awareness=="suspicious" then foe=math.min(100-hero,foe+10) end
    local roll=rng.integer(1,100)
    e.surprise=roll<=hero and "enemy_surprised" or roll<=hero+foe and "hero_surprised" or "normal"
    e.stamina=math.floor(st.max_stamina*(e.surprise=="enemy_surprised" and 1 or e.surprise=="hero_surprised" and .25 or .65))
