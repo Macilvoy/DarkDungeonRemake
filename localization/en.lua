@@ -392,4 +392,9 @@ return {
     ["ui.discard"]="Discard",
     ["ui.take_loot"]="Take",
     ["ui.close_pack"]="Close pack",
+    ["rarity.1"]="Common",
+    ["rarity.2"]="Uncommon",
+    ["rarity.3"]="Rare",
+    ["rarity.4"]="Epic",
+    ["rarity.5"]="Legendary",
 }
