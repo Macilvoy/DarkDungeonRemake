@@ -161,6 +161,20 @@ function M.choose(p,choice)
   return true
  end)
 end
+local parts={"head","torso","left_arm","right_arm","left_leg","right_leg"}
+local function anatomy(enemy)
+ if enemy.parts then return enemy.parts end
+ local hp=math.max(1,enemy.health)
+ enemy.parts={head=math.ceil(hp*.45),torso=hp,left_arm=math.ceil(hp*.35),right_arm=math.ceil(hp*.35),left_leg=math.ceil(hp*.4),right_leg=math.ceil(hp*.4)}
+ return enemy.parts
+end
+function M.targets(enemy)
+ local result={}
+ for _,part in ipairs(parts) do
+  if not enemy.parts or (enemy.parts[part] or 0)>0 then result[#result+1]=part end
+ end
+ return result
+end
 local abilities={
  slash={power=1},guard={guard=.65},shield_bash={power=.7,stun=.65},cleave={power=1.5},
  stab={power=1,accuracy=.15},evade={evade=.75},poison_strike={power=.8,poison=3},ambush={power=1.7},
@@ -171,7 +185,8 @@ function M.attack(p,part,skill)
   local e=d.expedition
   local c=M.character(d)
   if not e or not c or e.state~="combat" then return false,"error.action_unavailable" end
-  if part~="head" and part~="torso" then return false,"error.action_unavailable" end
+  local body=anatomy(e.enemy)
+  if not body[part] or body[part]<=0 then return false,"error.action_unavailable" end
   local known=false
   for _,id in ipairs(c.skills or {}) do if id==skill then known=true end end
   local ability=abilities[skill]
@@ -185,12 +200,14 @@ function M.attack(p,part,skill)
   local scale=1+(level-1)*.25
   local damage=0
   local enemy_def=enemies.definition(e.enemy.id)
+  local arms=(body.left_arm<=0 and 1 or 0)+(body.right_arm<=0 and 1 or 0)
+  local legs=(body.left_leg<=0 and 1 or 0)+(body.right_leg<=0 and 1 or 0)
   local intent=enemies.intent(e.enemy)
   local enemy_action="none"
   local stunned=false
   if ability.restore then c.survival.mind=math.min(s.max_mind,c.survival.mind+math.floor(ability.restore*scale)) end
   if ability.power then
-   local chance=math.min(.98,(part=="head" and .55 or .9)*s.accuracy/100+(ability.accuracy or 0)-(enemy_def.dodge or 0))
+   local chance=math.min(.98,(part=="head" and .55 or part=="torso" and .9 or .75)*s.accuracy/100+(ability.accuracy or 0)-math.max(0,(enemy_def.dodge or 0)-legs*.1)+legs*.08)
    if rng.chance(chance) then
     local power=ability.magic and s.magic_attack or s.attack
     damage=math.max(1,math.floor(power*ability.power*scale*(part=="head" and 1.6 or 1)*.55))
@@ -198,6 +215,8 @@ function M.attack(p,part,skill)
     if rng.chance(s.critical_chance/100) then damage=math.floor(damage*1.5) end
     if ability.poison then e.enemy.poison=3;e.enemy.poison_damage=math.ceil(ability.poison*scale) end
     stunned=ability.stun and rng.chance(ability.stun) or false
+    body[part]=math.max(0,body[part]-damage)
+    if body[part]==0 and (part=="head" or part=="torso") then damage=math.max(damage,e.enemy.health) end
    end
   end
   if e.enemy.poison and e.enemy.poison>0 then
@@ -212,11 +231,23 @@ function M.attack(p,part,skill)
   elseif not stunned and not rng.chance(math.min(.95,s.dodge/100+(ability.evade or 0))) then
    enemy_action=intent
    local multiplier=intent=="crush" and 1.6 or 1
-   received=math.max(1,math.floor((e.enemy.attack*multiplier-math.floor(s.defense/2))*(1-(ability.guard or 0))))
+   received=math.max(1,math.floor((e.enemy.attack*multiplier*(1-arms*.25)-math.floor(s.defense/2))*(1-(ability.guard or 0))))
    if intent=="terror" then c.survival.stress=math.min(100,c.survival.stress+math.ceil(12*(1-s.fear_resistance/100))) end
    if intent=="drain" then c.survival.mind=math.max(0,c.survival.mind-6) end
    if intent=="venom" and not rng.chance(s.poison_resistance/100) then c.survival.stress=math.min(100,c.survival.stress+5);received=received+3 end
    c.survival.health=math.max(0,c.survival.health-received)
+   local struck=rng.choice(parts)
+   local limb=c.body_parts and c.body_parts[struck]
+   if limb and not limb.missing then
+    limb.health=math.max(0,limb.health-received*4)
+    if limb.health==0 and struck~="head" and struck~="torso" then limb.missing=true end
+    if limb.health<=50 then
+     local injury=({left_arm="fractured_arm",right_arm="fractured_arm",left_leg="damaged_knee",right_leg="damaged_knee",torso="damaged_ribs",head="damaged_eye"})[struck]
+     c.injuries=c.injuries or {};local found=false
+     for _,id in ipairs(c.injuries) do if id==injury then found=true end end
+     if not found then c.injuries[#c.injuries+1]=injury end
+    end
+   end
    if c.survival.health==0 then finish(d,c,false) end
   end
   if e.enemy then e.enemy.turn=(e.enemy.turn or 0)+1 end
