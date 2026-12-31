@@ -149,6 +149,12 @@ function M.run()
   assert(expedition.advance(starved) and starved.expedition.state=="death")
   -- A surprise strike on encounter entry is damage too, not an automatic
   -- death when it first reduces the hero to zero.
+  local stealth_hero=profile().company.roster[1]
+  local full=expedition.stealth_chance(stealth_hero,100)
+  assert(full>0 and full<=80)
+  assert(expedition.stealth_chance(stealth_hero,0)==0)
+  assert(expedition.stealth_chance(stealth_hero,50)==math.floor(full*.5))
+  assert(expedition.stealth_chance(stealth_hero,100,"alerted")==0)
   local saw_surprise=false
   for seed=1,100 do
    local ambushed=profile()
