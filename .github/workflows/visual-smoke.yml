@@ -44,7 +44,7 @@ jobs:
           s=p.read_text()
           old="local dynamic=draw_corridor(self,data,n,false)"
           assert old in s
-          s=s.replace(old,old+'\n    print("VISUAL_FRAME",e.state,tostring(dynamic),e.room)',1)
+          s=s.replace(old,old+'\n    print("VISUAL_FRAME",e.state,tostring(dynamic),e.room,e.turns and e.turns.hero or 0)',1)
           old="function on_input(self,id,a)"
           assert old in s
           p.write_text(s.replace(old,old+'\n    if id==hash("touch") and (a.pressed or a.released) then print("VISUAL_INPUT",a.x,a.y,tostring(a.pressed),tostring(a.released)) end',1))
@@ -90,6 +90,12 @@ jobs:
           sleep 2
           import -window "$window" visual-artifacts/03-combat.png
           grep -Eq 'VISUAL_FRAME[[:space:]]+combat[[:space:]]+true' visual-artifacts/engine.log
+          xdotool mousemove --window "$window" "$((WIDTH * 74 / 100))" "$((HEIGHT * 89 / 100))"
+          sleep .2
+          xdotool mousedown 1; sleep .2; xdotool mouseup 1
+          sleep 2
+          import -window "$window" visual-artifacts/04-combat-action.png
+          grep -Eq 'VISUAL_FRAME[[:space:]]+combat[[:space:]]+true[[:space:]]+2[[:space:]]+1' visual-artifacts/engine.log
           ! grep -q 'ERROR:SCRIPT' visual-artifacts/engine.log
           SH
       - uses: actions/upload-artifact@v4

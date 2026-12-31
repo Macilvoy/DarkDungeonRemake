@@ -208,11 +208,11 @@ local function scene_node(self,e,c)
     local current=self.expedition_scene
     if e.state=="combat" then
         local light=.58+.42*data.light/100
-        local foe_h=e.enemy.boss and 650 or 530
-        current.enemy=sprite_node(self,clip,v.enemy_frame(e.enemy.id),720,1115,foe_h*.75,foe_h,vmath.vector4(light,light*.91,light*.80,1))
-        current.hero=sprite_node(self,clip,v.hero_frame(c.class),305,875,590,786,vmath.vector4(light,light*.93,light*.85,1))
-        current.hero_origin=vmath.vector3(305-v.x,875-v.y,0)
-        current.enemy_origin=vmath.vector3(720-v.x,1115-v.y,0)
+        local foe_h=e.enemy.boss and 570 or 500
+        current.enemy=sprite_node(self,clip,v.enemy_frame(e.enemy.id),720,1090,foe_h*.75,foe_h,vmath.vector4(light,light*.91,light*.80,1))
+        current.hero=sprite_node(self,clip,v.hero_frame(c.class),305,980,495,660,vmath.vector4(light,light*.93,light*.85,1))
+        current.hero_origin=vmath.vector3(305-v.x,980-v.y,0)
+        current.enemy_origin=vmath.vector3(720-v.x,1090-v.y,0)
         current.hero_tint=vmath.vector4(light,light*.93,light*.85,1)
         current.enemy_tint=vmath.vector4(light,light*.91,light*.80,1)
     else
@@ -943,14 +943,13 @@ render=function(self)
                             local w=wounds[i]
                             summary[#summary+1]=L.t(w.missing and "ui.missing_limb" or "ui.damaged_limb").." "..L.t("part."..w.part)
                         end
-                        box(self,540,575,960,122,vmath.vector4(.045,.035,.025,.92))
+                        box(self,540,600,960,94,vmath.vector4(.045,.035,.025,.92))
                         for i=1,#summary,2 do
-                            expedition_label(self,540,604-(i-1)*26,summary[i]..(summary[i+1] and (" | "..summary[i+1]) or ""),2.0,900)
+                            expedition_label(self,540,620-(i-1)*21,summary[i]..(summary[i+1] and (" | "..summary[i+1]) or ""),2.0,900)
                         end
                     end
-                    if e.refused_action then expedition_label(self,540,475,L.t("ui.action_refused"),2.7,940) end
                     if e.combat_log then
-                        local result=e.combat_log.skill=="flee" and (L.t("ui.flee_failed").." | ") or e.combat_log.skill=="opening_enemy" and (L.t("surprise.hero_surprised").." | ") or ""
+                        local result=e.refused_action and (L.t("ui.action_refused").." | ") or e.combat_log.skill=="flee" and (L.t("ui.flee_failed").." | ") or e.combat_log.skill=="opening_enemy" and (L.t("surprise.hero_surprised").." | ") or ""
                         local action=e.combat_log.enemy_action
                         local outcome=action and action~="none" and (" | "..L.t("combat_outcome."..action)) or ""
                         expedition_label(self,540,397,result..L.t("ui.damage_dealt").." "..e.combat_log.damage.." | "..L.t("ui.damage_received").." "..e.combat_log.received..outcome,2.3)
@@ -988,7 +987,7 @@ render=function(self)
                             self.animating=true
                             local parts=self.expedition_scene
                             local strike=skill~="catch_breath" and skill~="guard" and skill~="evade" and skill~="meditate" and skill~="ward"
-                            local target=strike and vmath.vector3(365-dungeon_view.x,940-dungeon_view.y,0) or vmath.vector3(292-dungeon_view.x,860-dungeon_view.y,0)
+                            local target=strike and vmath.vector3(365-dungeon_view.x,1045-dungeon_view.y,0) or vmath.vector3(292-dungeon_view.x,965-dungeon_view.y,0)
                             gui.animate(parts.hero,gui.PROP_POSITION,target,gui.EASING_OUTQUAD,.16,0,function()
                                 local ok,err=expedition.attack(self.profile,self.combat_part,skill)
                                 local result=self.profile.expedition
