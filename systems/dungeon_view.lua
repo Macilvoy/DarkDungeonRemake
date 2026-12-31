@@ -35,6 +35,8 @@ function M.layers(e)
  local result={}
  local light=e.torch or 100
  local depth=light==0 and 1 or math.ceil(light/25)+1
+ local visible=M.visible(e)
+ if e.layout then depth=math.min(depth,math.max(1,#visible)) end
  for d=depth,1,-1 do
   local p=M.project(d)
   p.distance=d
