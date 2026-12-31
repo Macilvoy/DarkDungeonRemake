@@ -620,7 +620,7 @@ render=function(self)
                     end)
                     for i,id in ipairs(c.skills or {}) do
                         local skill=id
-                        button(self,i%2==1 and 280 or 800,255-math.floor((i-1)/2)*105,480,90,L.t("skill."..skill),function()
+                        button(self,i%2==1 and 280 or 800,255-math.floor((i-1)/2)*105,480,90,L.t("skill."..skill)..(expedition.cooldown(e,skill)>0 and (" ["..expedition.cooldown(e,skill).."]") or ""),function()
                             act(expedition.attack(self.profile,self.combat_part,skill))
                         end)
                     end
