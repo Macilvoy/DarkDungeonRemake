@@ -866,7 +866,7 @@ render=function(self)
                 if e.objective=="recover_relics" then objective=L.t("ui.relics").." "..(e.relics or 0).."/2" end
                 if e.objective=="defeat_boss" and e.boss_defeated then objective=L.t("ui.boss_defeated") end
                 expedition_label(self,540,1638,objective,2.2)
-                expedition_label(self,540,1595,e.state=="combat" and (L.t("ui.your_turn").." "..expedition.hero_turn_number(e).." | "..L.t("ui.stamina").." "..(e.stamina or st.max_stamina).."/"..st.max_stamina) or (L.t("ui.torch").." "..(e.torch or 100).."/100"),2.2)
+                expedition_label(self,540,1595,e.state=="combat" and (L.t("ui.your_turn").." "..expedition.hero_turn_number(e).." | "..L.t("ui.stamina").." "..math.floor(e.stamina or st.max_stamina).."/"..st.max_stamina) or (L.t("ui.torch").." "..(e.torch or 100).."/100"),2.2)
                 if not self.status_open then
                 local scene=scene_node(self,e,c)
                 expedition_label(self,260,458,L.t("ui.room").." "..e.room,2.3,460)
