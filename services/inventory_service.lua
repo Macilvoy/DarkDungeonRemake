@@ -51,6 +51,7 @@ function M.equip(p,character_id,id)
   if old then c.inventory[old]=(c.inventory[old] or 0)+1 end
   c.inventory[id]=c.inventory[id]-1
   v.equipment[item.slot]=id
+  if v.equipment_upgrades then v.equipment_upgrades[item.slot]=nil end
   return true
  end)
 end
@@ -62,6 +63,24 @@ function M.unequip(p,character_id,slot)
   if not id then return false,"error.item_unavailable" end
   c.inventory[id]=(c.inventory[id] or 0)+1
   v.equipment[slot]=nil
+  if v.equipment_upgrades then v.equipment_upgrades[slot]=nil end
+  return true
+ end)
+end
+function M.upgrade(p,character_id,slot)
+ return transaction(p,function(c)
+  local v=available(c,character_id)
+  if not v then return false,"error.adventurer_unavailable" end
+  local id=(v.equipment or {})[slot]
+  local item=items[id]
+  if not item or item.shop~="Blacksmith" then return false,"error.item_unavailable" end
+  v.equipment_upgrades=v.equipment_upgrades or {}
+  local level=v.equipment_upgrades[slot] or 0
+  if level>=3 then return false,"error.max_upgrade" end
+  local price=math.ceil(item.price*(level+1)/2)
+  if c.gold<price then return false,"error.not_enough_gold" end
+  c.gold=c.gold-price
+  v.equipment_upgrades[slot]=level+1
   return true
  end)
 end
