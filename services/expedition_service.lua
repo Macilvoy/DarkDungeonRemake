@@ -53,7 +53,7 @@ function M.offers(p)
   local pool={} for i,id in ipairs(biomes.order) do pool[i]=id end
   local offers={}
   local unlocked=math.min(7,d.company.rank_index or 1)
-  for i=1,rng.integer(1,4) do
+  for i=1,rng.integer(2,3) do
    local biome=table.remove(pool,rng.integer(1,#pool))
    offers[i]={id=i,biome=biome,rank=rng.integer(math.max(1,unlocked-2),unlocked),objective=({"find_exit","recover_relics","defeat_boss"})[rng.integer(1,3)]}
   end
@@ -99,12 +99,16 @@ function M.start(p,id,offer_id,provisions)
   return false,"error.adventurer_unavailable"
  end)
 end
-local function finish(d,c,won)
+local function finish(d,c,won,retreated)
  local e=d.expedition
  c.busy=nil
- if won then
-  if e.objective=="recover_relics" then e.gold=e.gold+30;e.xp=e.xp+30 end
-  d.company.gold=d.company.gold+e.gold+20
+ if won or retreated then
+  if won and e.objective=="recover_relics" then e.gold=e.gold+30;e.xp=e.xp+30 end
+  -- A retreat extracts earned loot and XP, but forfeits the objective bonus
+  -- and half of the expedition gold. Never count it as a completion.
+  e.reward_gold=won and (e.gold+20) or math.floor(e.gold/2)
+  e.reward_xp=won and (e.xp+40) or e.xp
+  d.company.gold=d.company.gold+e.reward_gold
   d.company.inventory=d.company.inventory or {}
   for id,count in pairs(e.supplies or {}) do d.company.inventory[id]=(d.company.inventory[id] or 0)+count end
   instances.ensure(d)
@@ -115,8 +119,9 @@ local function finish(d,c,won)
    if item_defs[id] and item_defs[id].slot then for i=1,count do instances.add(d,id) end end
   end
   d.company.inventory.ancient_coin=(d.company.inventory.ancient_coin or 0)+(e.loot or 0)
-  c.experience=c.experience+e.xp+40
-  d.statistics.expeditions_completed=(d.statistics.expeditions_completed or 0)+1
+  c.experience=c.experience+e.reward_xp
+  if won then d.statistics.expeditions_completed=(d.statistics.expeditions_completed or 0)+1
+  else d.statistics.expeditions_retreated=(d.statistics.expeditions_retreated or 0)+1 end
  else
   c.alive=false
   d.statistics.characters_lost=(d.statistics.characters_lost or 0)+1
@@ -124,7 +129,7 @@ local function finish(d,c,won)
   d.company.memorial[#d.company.memorial+1]={id=c.id,name=c.name,class=c.class,level=c.level,cause=e.enemy and e.enemy.id or (biomes.biomes[e.biome or "crypt"]).enemy,dungeon=e.biome or "crypt"}
   if d.company.selected_character_id==c.id then d.company.selected_character_id=nil end
  end
- e.state=won and "victory" or "death"
+ e.state=won and "victory" or retreated and "retreat" or "death"
 end
 local function has(c,category,id)
  for _,v in ipairs(c[category] or {}) do if v==id then return true end end
@@ -445,19 +450,58 @@ function M.choose(p,choice)
   return true
  end)
 end
-local cooldowns={}
-function M.cooldown(e,skill) return (e.cooldowns or {})[skill] or 0 end
+-- Ordinary skills use stamina, not cooldowns. Ignore old save entries.
+function M.cooldown(e,skill) return 0 end
 local abilities={
  slash={power=1},guard={guard=.65},shield_bash={power=.7,stun=.65},cleave={power=1.5},
  stab={power=1,accuracy=.15},evade={evade=.75},poison_strike={power=.8,poison=3},ambush={power=1.7},
  arcane_bolt={power=1,magic=true,mind=3},meditate={restore=10},fireball={power=1.7,magic=true,mind=8},ward={guard=.8,mind=4}
 }
-local stamina_costs={slash=12,guard=6,shield_bash=20,cleave=32,stab=10,evade=8,poison_strike=20,ambush=30,arcane_bolt=10,meditate=0,fireball=25,ward=10,catch_breath=0}
+local stamina_costs={flee=16,slash=12,guard=6,shield_bash=20,cleave=32,stab=10,evade=8,poison_strike=20,ambush=30,arcane_bolt=10,meditate=0,fireball=25,ward=10,catch_breath=0}
 function M.stamina_cost(c,skill)
  local st=stats.calculate(c)
  return math.max(0,math.ceil((stamina_costs[skill] or 0)*(1-st.stamina_efficiency/100)/(1+((c.skill_levels or {})[skill] or 1)*.05-.05)))
 end
 abilities.catch_breath={}
+abilities.flee={}
+-- Provisional solo-combat escape balance. Wounds and hunger affect calculated
+-- speed; the enemy's agility and boss status make escape harder.
+function M.flee_chance(c,enemy)
+ local st=stats.calculate(c)
+ local _,dodge_penalty=penalties(enemy)
+ return math.max(.15,math.min(.85,.35+st.speed*.025+dodge_penalty*.35-(enemies.definition(enemy.id).dodge or 0)*.5-(enemy.boss and .18 or 0)))
+end
+function M.retreat(p)
+ local e=p.expedition
+ if not e then return false,"error.action_unavailable" end
+ if e.state=="combat" and e.enemy then return M.attack(p,M.targets(e.enemy)[1],"flee") end
+ return change(p,function(d)
+  local ex=d.expedition
+  local c=M.character(d)
+  if not ex or not c or not c.alive or (ex.state~="explore" and ex.state~="event") then return false,"error.action_unavailable" end
+  if ex.pending_loot then return false,"error.resolve_pending_loot" end
+  finish(d,c,false,true)
+  return true
+ end)
+end
+-- Shared gate for UI and simulation; no save or RNG changes.
+function M.action_status(c,e,skill)
+ if not c or not e or e.state~="combat" or not c.alive or type(skill)~="string" then return false,"error.action_unavailable" end
+ local supply=skill:match("^supply:(.+)$")
+ if supply and supply~="bandage" and supply~="antidote" and supply~="healing_salve" then return false,"error.action_unavailable" end
+ local known=skill=="catch_breath" or skill=="flee" or supply~=nil
+ for _,id in ipairs(c.skills or {}) do if id==skill then known=true end end
+ local ability=supply and {} or abilities[skill]
+ if not known or not ability then return false,"error.action_unavailable" end
+ local limbs=c.body_parts or {}
+ local no_arms=limbs.left_arm and limbs.left_arm.missing and limbs.right_arm and limbs.right_arm.missing
+ if no_arms and (skill=="slash" or skill=="cleave" or skill=="stab" or skill=="poison_strike" or skill=="shield_bash" or skill=="ambush") then return false,"error.missing_arms" end
+ local st=stats.calculate(c)
+ if (e.stamina or st.max_stamina)<M.stamina_cost(c,skill) then return false,"error.not_enough_stamina" end
+ if c.survival.mind<(ability.mind or 0) then return false,"error.not_enough_mind" end
+ if supply and ((e.supplies or {})[supply] or 0)<1 then return false,"error.not_enough_supplies" end
+ return true
+end
 function M.attack(p,part,skill)
  return change(p,function(d)
   local e=d.expedition
@@ -465,29 +509,19 @@ function M.attack(p,part,skill)
   if not e or not c or e.state~="combat" then return false,"error.action_unavailable" end
   local body=anatomy(e.enemy)
   if not body[part] or body[part]<=0 then return false,"error.action_unavailable" end
+  local allowed,reason=M.action_status(c,e,skill)
+  if not allowed then return false,reason end
   local supply=skill:match("^supply:(.+)$")
-  if supply and supply~="bandage" and supply~="antidote" and supply~="healing_salve" then return false,"error.action_unavailable" end
-  local known=skill=="catch_breath" or supply~=nil
-  for _,id in ipairs(c.skills or {}) do if id==skill then known=true end end
   local ability=supply and {} or abilities[skill]
-  local limbs=c.body_parts or {}
-  local no_arms=limbs.left_arm and limbs.left_arm.missing and limbs.right_arm and limbs.right_arm.missing
-  if no_arms and (skill=="slash" or skill=="cleave" or skill=="stab" or skill=="poison_strike" or skill=="shield_bash" or skill=="ambush") then return false,"error.action_unavailable" end
-  if not known or not ability then return false,"error.action_unavailable" end
-  if M.cooldown(e,skill)>0 then return false,"error.skill_cooldown" end
   local initial=stats.calculate(c)
   e.stamina=e.stamina or initial.max_stamina
   local stamina_cost=M.stamina_cost(c,skill)
-  if e.stamina<stamina_cost then return false,"error.not_enough_stamina" end
   if supply then local ok,err=apply_supply(e,c,supply);if not ok then return false,err end end
   e.stamina=e.stamina-stamina_cost
   local cost=ability.mind or 0
-  if c.survival.mind<cost then return false,"error.not_enough_mind" end
   local rng=random.new(d.rng_state)
   if not tick(d,c,rng) then d.rng_state=rng.get_state();return true end
-  e.cooldowns=e.cooldowns or {}
-  for id,n in pairs(e.cooldowns) do e.cooldowns[id]=math.max(0,n-1) end
-  e.cooldowns[skill]=cooldowns[skill] or 0
+  e.cooldowns={} -- clear legacy ordinary cooldowns on the first accepted turn
   if c.survival.mind<cost then
    e.stamina=math.min(initial.max_stamina,e.stamina+stamina_cost)
    skill="hesitate";ability={};cost=0
@@ -501,6 +535,13 @@ function M.attack(p,part,skill)
   local s=stats.calculate(c)
   local level=(c.skill_levels or {})[skill] or 1
   local scale=1+(level-1)*.25
+  if skill=="flee" and rng.chance(M.flee_chance(c,e.enemy)) then
+   e.combat_log={skill="flee",damage=0,received=0,enemy_action="none"}
+   e.enemy=nil;e.cooldowns={};e.refused_action=nil
+   d.rng_state=rng.get_state()
+   finish(d,c,false,true)
+   return true
+  end
   local damage=0
   local enemy_def=enemies.definition(e.enemy.id)
   local power_penalty,dodge_penalty=penalties(e.enemy)
@@ -574,7 +615,7 @@ function M.attack(p,part,skill)
 end
 function M.close(p)
  return change(p,function(d)
-  if not d.expedition or (d.expedition.state~="victory" and d.expedition.state~="death") then return false,"error.action_unavailable" end
+  if not d.expedition or (d.expedition.state~="victory" and d.expedition.state~="death" and d.expedition.state~="retreat") then return false,"error.action_unavailable" end
   for i=#d.company.roster,1,-1 do
    if not d.company.roster[i].alive then table.remove(d.company.roster,i) end
   end

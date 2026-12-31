@@ -1,4 +1,9 @@
-# Progress — 2026-12-30
+# Progress — 2026-12-31
+
+## 2026-12-31 — retreat, extraction and action availability
+- Added confirmed retreat from exploration/events and stamina-based combat escape with a normal enemy response on failure. A distinct result awards collected cargo, remaining supplies and earned XP, halves earned gold, and grants no objective reward or completion credit. Save failures roll back rewards, RNG and state. Pending loot still requires a decision.
+- Combat action buttons now use the same affordability/body-part checks as the simulation; obsolete ordinary cooldowns no longer disable them. Fresh offers contain 2–3 unique biomes. No save migration required.
+- Escape balance and immediate extraction are provisional solo rules. Real backtracking, cooperative decisions, deathblow and explicit initiative still need implementation. Local all-eight-suite regression including GUI mock passes; native visuals not verified.
 
 ## 2026-12-31 — combat stability continuation
 - Corrected zero-Mind refusal and last-Mind skill execution, removed unintended catch-breath bonus on interrupted actions, and reset the combat inventory on leaving combat. Empty medical supplies no longer present an active use button; exploration healing clears stale damage feedback.

@@ -13,6 +13,19 @@ function M.run()
    c.injuries={};c.negative_quirks={};c.afflictions={}
    return {rng_state=rng.get_state(),statistics={},company={gold=100,inventory={ration=20},roster={c},selected_character_id=c.id,dungeon_offers={{id=1,biome="crypt",rank=1,objective="find_exit"}}}}
   end
+  -- Fresh offers honor the approved count and never duplicate biomes.
+  for seed=1,50 do
+   local offered=profile()
+   offered.rng_state=seed*10000;offered.company.dungeon_offers=nil
+   assert(expedition.offers(offered))
+   local offers=offered.company.dungeon_offers
+   assert(#offers>=2 and #offers<=3)
+   local seen={}
+   for _,offer in ipairs(offers) do
+    assert(not seen[offer.biome] and offer.rank==1)
+    seen[offer.biome]=true
+   end
+  end
   local p=profile()
   assert(not expedition.start(p,"hero",1,{ration=17}))
   assert(not p.expedition and p.company.inventory.ration==20)
@@ -74,6 +87,69 @@ function M.run()
    q.expedition.stamina=0
    return q
   end
+  -- Extraction is transactional, does not complete objectives, and cannot
+  -- silently discard pending loot or grant the same rewards twice.
+  local extracted=profile()
+  assert(expedition.start(extracted,"hero",1,{ration=2}))
+  local ex=extracted.expedition
+  ex.objective="recover_relics";ex.relics=2;ex.gold=51;ex.xp=25
+  ex.cargo={tomb_blade=1};ex.pending_loot="ancient_coin"
+  local before_xp=extracted.company.roster[1].experience
+  local success,reason=expedition.retreat(extracted)
+  assert(not success and reason=="error.resolve_pending_loot")
+  assert(expedition.leave_loot(extracted))
+  save.save=function() return false end
+  assert(not expedition.retreat(extracted))
+  assert(extracted.company.gold==100 and extracted.expedition.state=="explore" and extracted.company.roster[1].busy)
+  save.save=function() return true end
+  assert(expedition.retreat(extracted))
+  assert(extracted.expedition.state=="retreat" and extracted.expedition.reward_gold==25 and extracted.expedition.reward_xp==25)
+  assert(extracted.company.gold==125 and extracted.company.inventory.ration==20)
+  assert(extracted.company.inventory.tomb_blade==1 and #extracted.company.equipment_instances.tomb_blade==1)
+  assert(extracted.company.roster[1].experience==before_xp+25 and extracted.company.roster[1].alive)
+  assert(not extracted.company.roster[1].busy and extracted.statistics.expeditions_retreated==1)
+  assert(not extracted.statistics.expeditions_completed and not extracted.statistics.characters_lost)
+  assert(not expedition.retreat(extracted) and not expedition.advance(extracted))
+  assert(expedition.close(extracted) and not extracted.expedition)
+  assert(not expedition.close(extracted) and extracted.company.gold==125)
+
+  local fleeing=combat()
+  local fleeing_hero=fleeing.company.roster[1]
+  local prior_health=fleeing_hero.survival.health
+  assert(not expedition.retreat(fleeing) and fleeing.expedition.enemy.turn==0)
+  fleeing.expedition.stamina=40;fleeing.rng_state=120000
+  assert(expedition.retreat(fleeing))
+  assert(fleeing.expedition.state=="combat" and fleeing.expedition.enemy.turn==1)
+  assert(fleeing.expedition.combat_log.skill=="flee")
+  assert(fleeing.company.roster[1].survival.health<=prior_health)
+  fleeing.expedition.stamina=40;fleeing.rng_state=1
+  save.save=function()return false end
+  assert(not expedition.retreat(fleeing) and fleeing.expedition.state=="combat" and fleeing.rng_state==1)
+  save.save=function()return true end
+  assert(expedition.retreat(fleeing))
+  assert(fleeing.expedition.state=="retreat" and not fleeing.expedition.enemy)
+  assert(fleeing.statistics.expeditions_retreated==1 and not fleeing.statistics.enemies_killed)
+  assert(fleeing.company.roster[1].alive and expedition.close(fleeing))
+  -- Shared UI/simulation gate blocks unaffordable actions without a save or RNG change,
+  -- and legacy cooldown data no longer blocks a normal stamina action.
+  local gate=combat()
+  local gh=gate.company.roster[1]
+  local allowed,why=expedition.action_status(gh,gate.expedition,"slash")
+  assert(not allowed and why=="error.not_enough_stamina")
+  local seed=gate.rng_state
+  assert(not expedition.attack(gate,"torso","slash") and gate.rng_state==seed)
+  gate.expedition.stamina=40;gate.expedition.cooldowns={slash=5}
+  assert(expedition.action_status(gh,gate.expedition,"slash"))
+  assert(expedition.cooldown(gate.expedition,"slash")==0)
+  gh.body_parts.left_arm.missing=true;gh.body_parts.right_arm.missing=true
+  allowed,why=expedition.action_status(gh,gate.expedition,"slash")
+  assert(not allowed and why=="error.missing_arms")
+  assert(not expedition.attack(gate,"torso","slash") and gate.expedition.enemy.turn==0)
+  gh.body_parts.right_arm.missing=false
+  gh.skills={"slash","arcane_bolt"};gh.survival.mind=2
+  allowed,why=expedition.action_status(gh,gate.expedition,"arcane_bolt")
+  assert(not allowed and why=="error.not_enough_mind")
+  assert(expedition.attack(gate,"torso","slash") and not next(gate.expedition.cooldowns))
   -- Refusal consumes a turn but does not grant the catch-breath bonus.
   local q=combat();local hero=q.company.roster[1]
   hero.survival.mind=0;hero.mind_broken=true;q.rng_state=1

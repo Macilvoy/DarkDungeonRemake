@@ -1,1 +1,3 @@
-return { ["en"]=require("localization.en") }
+return {
+    ["en"]=require("localization.en"),
+}

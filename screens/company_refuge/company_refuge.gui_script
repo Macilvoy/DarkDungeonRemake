@@ -113,9 +113,10 @@ local function expedition_label(self,x,y,value,scale,max_width)
 end
 local function expedition_button(self,x,y,w,h,value,fn)
     box(self,x,y,w,h,vmath.vector4(.28,.23,.17,1))
-    local n=box(self,x,y,w-4,h-4,panel)
-    expedition_label(self,x,y,value,2.8,w-30)
-    self.buttons[#self.buttons+1]={node=n,fn=fn}
+    local n=box(self,x,y,w-4,h-4,fn and panel or vmath.vector4(.08,.07,.06,1))
+    local caption=expedition_label(self,x,y,value,2.8,w-30)
+    if fn then self.buttons[#self.buttons+1]={node=n,fn=fn}
+    elseif caption then gui.set_color(caption,vmath.vector4(.52,.47,.41,1)) end
 end
 local function expedition_meter(self,x,y,w,value,maximum,color)
     box(self,x,y,w,13,vmath.vector4(.18,.15,.12,1))
@@ -189,7 +190,7 @@ local function scene_node(self,e)
     return n
 end
 local function page(self,name)
-    if name~="expedition" then self.condition_notice=nil;self.combat_pack=false end
+    if name~="expedition" then self.condition_notice=nil;self.combat_pack=false;self.retreat_confirm=false end
     if name=="building" then self.recovery_index=1;self.treatment_index=1;self.shop_index=1;self.shop_character=1 end
     if name=="building" and self.page~="building" then self.building_parent=self.page end
     self.dismiss_id=nil
@@ -706,6 +707,7 @@ render=function(self)
         local c=expedition.character(self.profile)
         if e and c then
             if e.state~="combat" then self.combat_pack=false end
+            if e.state~="combat" and e.state~="event" and e.state~="explore" then self.retreat_confirm=false end
             local function snapshot(hero)
                 local seen={}
                 for _,category in ipairs({"injuries","afflictions","negative_quirks","positive_quirks"}) do
@@ -734,6 +736,11 @@ render=function(self)
                         if #gained>0 then self.condition_notice=gained end
                     end
                 end
+                render(self)
+            end
+            local function confirm_retreat()
+                self.retreat_confirm=true
+                self.notice=""
                 render(self)
             end
             if e.state=="explore" or e.state=="combat" or e.state=="event" then
@@ -795,6 +802,7 @@ render=function(self)
                         local id=choice
                         expedition_button(self,540,270-(i-1)*115,940,98,L.t("choice."..id),function() act(expedition.choose(self.profile,id)) end)
                     end
+                    expedition_button(self,540,55,450,65,L.t("ui.retreat"),confirm_retreat)
                 elseif e.state=="explore" then
                     local feedback=e.event_result and L.t("event_result."..e.event_result)
                         or e.loot_notice and (e.loot_notice=="full" and L.t("error.pack_full") or L.t("item."..e.loot_notice))
@@ -841,7 +849,8 @@ render=function(self)
                         self.buttons[#self.buttons+1]={node=scene,fn=advance}
                         expedition_button(self,285,268,450,105,L.t("ui.advance"),advance)
                         expedition_button(self,795,268,450,105,L.t("ui.sneak"),function() advance("sneak") end)
-                        expedition_button(self,540,55,450,65,L.t("ui.extinguish"),function() act(expedition.extinguish(self.profile)) end)
+                        expedition_button(self,285,55,450,65,L.t("ui.extinguish"),function() act(expedition.extinguish(self.profile)) end)
+                        expedition_button(self,795,55,450,65,L.t("ui.retreat"),confirm_retreat)
                         expedition_button(self,540,145,940,98,L.t("ui.pack").." "..expedition.load(e).."/"..expedition.capacity,function() self.pack_open=true;self.pack_page=1;render(self) end)
                     end
                 else
@@ -863,8 +872,12 @@ render=function(self)
                         end
                     end
                     if e.refused_action then expedition_label(self,540,475,L.t("ui.action_refused"),2.7,940) end
-                    if e.combat_log then expedition_label(self,540,397,L.t("ui.damage_dealt").." "..e.combat_log.damage.." | "..L.t("ui.damage_received").." "..e.combat_log.received,2.3) end
-                    expedition_button(self,540,505,430,64,L.t("ui.pack"),function() self.combat_pack=not self.combat_pack;render(self) end)
+                    if e.combat_log then
+                        local result=e.combat_log.skill=="flee" and (L.t("ui.flee_failed").." | ") or ""
+                        expedition_label(self,540,397,result..L.t("ui.damage_dealt").." "..e.combat_log.damage.." | "..L.t("ui.damage_received").." "..e.combat_log.received,2.3)
+                    end
+                    expedition_button(self,285,505,450,64,L.t("ui.pack"),function() self.combat_pack=not self.combat_pack;render(self) end)
+                    expedition_button(self,795,505,450,64,L.t("ui.flee"),confirm_retreat)
                     if self.combat_pack then
                         box(self,540,185,1000,320,vmath.vector4(.045,.035,.025,.98))
                         for i,id in ipairs({"bandage","antidote","healing_salve"}) do
@@ -888,7 +901,10 @@ render=function(self)
                     if not e.combat_log and e.surprise then expedition_label(self,540,397,L.t("surprise."..e.surprise),2.5) end
                     for i,id in ipairs(actions) do
                         local skill=id
-                        expedition_button(self,i%2==1 and 286 or 794,220-math.floor((i-1)/2)*80,486,72,L.t("skill."..skill).." ("..expedition.stamina_cost(c,skill)..")"..(expedition.cooldown(e,skill)>0 and (" ["..expedition.cooldown(e,skill).."]") or ""),function()
+                        local available,reason=expedition.action_status(c,e,skill)
+                        local title=L.t("skill."..skill).." ("..expedition.stamina_cost(c,skill)..")"
+                        if not available then title=title.." | "..L.t(reason) end
+                        local function perform()
                             if self.animating then return end
                             self.animating=true
                             gui.animate(scene,gui.PROP_COLOR,vmath.vector4(1,.72,.60,1),
@@ -896,7 +912,8 @@ render=function(self)
                                     self.animating=false
                                     act(expedition.attack(self.profile,self.combat_part,skill))
                                 end)
-                        end)
+                        end
+                        expedition_button(self,i%2==1 and 286 or 794,220-math.floor((i-1)/2)*80,486,72,title,available and perform or nil)
                     end
                     end
                 end
@@ -906,12 +923,28 @@ render=function(self)
                 end
                 if #losses>0 then expedition_label(self,540,440,table.concat(losses," | "),2.0,960) end
                 end
+                if self.retreat_confirm then
+                    self.buttons={}
+                    box(self,540,960,1080,1920,vmath.vector4(0,0,0,.72))
+                    box(self,540,960,980,480,vmath.vector4(.12,.07,.045,.99))
+                    expedition_label(self,540,1120,L.t(e.state=="combat" and "ui.flee" or "ui.retreat"),3.5,920)
+                    expedition_label(self,540,1035,L.t("ui.retreat_reward_warning"),2.4,900)
+                    expedition_label(self,540,980,L.t("ui.retreat_objective_warning"),2.4,900)
+                    if e.state=="combat" then
+                        expedition_label(self,540,915,L.t("ui.flee_risk").." "..math.floor(expedition.flee_chance(c,e.enemy)*100).."% | "..L.t("ui.stamina").." "..expedition.stamina_cost(c,"flee"),2.4,900)
+                    end
+                    expedition_button(self,285,815,445,88,L.t("ui.cancel"),function() self.retreat_confirm=false;render(self) end)
+                    expedition_button(self,795,815,445,88,L.t(e.state=="combat" and "ui.flee" or "ui.retreat"),function()
+                        self.retreat_confirm=false;self.combat_pack=false;self.pack_open=false
+                        act(expedition.retreat(self.profile))
+                    end)
+                end
             else
-                expedition_label(self,540,1530,L.t(e.state=="victory" and "ui.expedition_success" or "ui.adventurer_lost"),3.5)
+                expedition_label(self,540,1530,L.t(e.state=="victory" and "ui.expedition_success" or e.state=="retreat" and "ui.expedition_retreated" or "ui.adventurer_lost"),3.5)
                 expedition_label(self,540,1430,c.name,2.8)
-                if e.state=="victory" then
-                    expedition_label(self,540,1260,L.t("ui.gold").." "..(e.gold+20),3.1)
-                    expedition_label(self,540,1160,L.t("ui.unrealized_xp")..(e.xp+40),2.8)
+                if e.state=="victory" or e.state=="retreat" then
+                    expedition_label(self,540,1260,L.t("ui.gold").." "..(e.reward_gold or (e.gold+20)),3.1)
+                    expedition_label(self,540,1160,L.t("ui.unrealized_xp")..(e.reward_xp or (e.xp+40)),2.8)
                     local ids={} for id,count in pairs(e.cargo or {}) do if count>0 then ids[#ids+1]=id end end;table.sort(ids)
                     if (e.loot or 0)>0 then expedition_label(self,540,1065,L.t("item.ancient_coin").." x"..e.loot,2.5) end
                     for i,id in ipairs(ids) do expedition_label(self,540,1065-i*52,L.t("item."..id).." x"..e.cargo[id],2.3) end
@@ -1023,7 +1056,8 @@ end
 function on_input(self,id,a)
     if not self.page then return end
     if self.animating then return true end
-    if self.condition_notice and self.page=="expedition" then
+    if (self.condition_notice or self.retreat_confirm) and self.page=="expedition" then
+        if self.retreat_confirm and id==hash("name_cancel") and a.pressed then self.retreat_confirm=false;render(self);return true end
         if id==hash("touch") and a.pressed then self.x=a.x;self.y=a.y end
         if id==hash("touch") and a.released and self.x then
             local x,y=self.x,self.y;self.x=nil
