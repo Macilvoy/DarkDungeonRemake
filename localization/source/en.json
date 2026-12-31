@@ -228,5 +228,21 @@
   "stat.death_resistance": "death resistance",
   "stat.stress_gain": "stress gain",
   "stat.narrow_passage_stress": "narrow passage stress",
-  "ui.no_fallen": "No fallen adventurers"
+  "ui.no_fallen": "No fallen adventurers",
+  "ui.next_page": "Next page",
+  "ui.cause_of_death": "Cause of death:",
+  "death.crypt_guardian": "Slain by a Crypt Guardian",
+  "death.unknown": "Unknown",
+  "skill_desc.slash": "A sweeping weapon attack.",
+  "skill_desc.guard": "Brace against incoming attacks.",
+  "skill_desc.shield_bash": "Strike with a shield to disrupt an enemy.",
+  "skill_desc.cleave": "A heavy sweeping strike.",
+  "skill_desc.stab": "A precise thrust with a blade.",
+  "skill_desc.evade": "Prepare to dodge an incoming attack.",
+  "skill_desc.poison_strike": "Strike with a poisoned blade.",
+  "skill_desc.ambush": "Deliver a sudden powerful attack.",
+  "skill_desc.arcane_bolt": "Launch a bolt of magical energy.",
+  "skill_desc.meditate": "Focus to restore mind.",
+  "skill_desc.fireball": "Hurl a ball of flame.",
+  "skill_desc.ward": "Create a protective magical barrier."
 }
