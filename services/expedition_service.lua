@@ -3,7 +3,9 @@ local stats=require("systems.stat_calculator")
 local random=require("systems.random")
 local dungeon=require("systems.dungeon_generator")
 local biomes=require("data.dungeons")
+local enemies=require("data.enemies")
 local M={}
+M.intent=enemies.intent
 local function copy(v)
  if type(v)~="table" then return v end
  local t={} for k,x in pairs(v) do t[k]=copy(x) end return t
@@ -103,7 +105,7 @@ function M.advance(p)
    if e.objective=="recover_relics" and (e.relics or 0)<2 or e.objective=="defeat_boss" and not e.boss_defeated then return false,"error.objective_incomplete" end
    finish(d,c,true)
   elseif tile.kind=="combat" or tile.kind=="boss" then
-   e.state="combat";local biome=biomes.biomes[e.biome or "crypt"];e.enemy={id=biome.enemy,health=12+math.floor(e.room/3)+((e.layout.rank or 1)-1)*5+biome.health,attack=5+math.floor(e.room/6)+((e.layout.rank or 1)-1)*2+biome.attack};e.combat_log=nil
+   e.state="combat";local biome=biomes.biomes[e.biome or "crypt"];e.enemy={id=rng.choice(enemies.families[e.biome or "crypt"]),health=12+math.floor(e.room/3)+((e.layout.rank or 1)-1)*5+biome.health,attack=5+math.floor(e.room/6)+((e.layout.rank or 1)-1)*2+biome.attack};e.combat_log=nil
    if tile.kind=="boss" then e.enemy.boss=true;e.enemy.id="boss_"..(e.biome or "crypt");e.enemy.health=e.enemy.health*2;e.enemy.attack=e.enemy.attack+3 end
   elseif tile.kind~="empty" then
    e.event=tile.kind;e.state="event"
@@ -182,13 +184,17 @@ function M.attack(p,part,skill)
   local level=(c.skill_levels or {})[skill] or 1
   local scale=1+(level-1)*.25
   local damage=0
+  local enemy_def=enemies.definition(e.enemy.id)
+  local intent=enemies.intent(e.enemy)
+  local enemy_action="none"
   local stunned=false
   if ability.restore then c.survival.mind=math.min(s.max_mind,c.survival.mind+math.floor(ability.restore*scale)) end
   if ability.power then
-   local chance=math.min(.98,(part=="head" and .55 or .9)*s.accuracy/100+(ability.accuracy or 0))
+   local chance=math.min(.98,(part=="head" and .55 or .9)*s.accuracy/100+(ability.accuracy or 0)-(enemy_def.dodge or 0))
    if rng.chance(chance) then
     local power=ability.magic and s.magic_attack or s.attack
     damage=math.max(1,math.floor(power*ability.power*scale*(part=="head" and 1.6 or 1)*.55))
+    if not ability.magic then damage=math.max(1,damage-(enemy_def.armor or 0)) end
     if rng.chance(s.critical_chance/100) then damage=math.floor(damage*1.5) end
     if ability.poison then e.enemy.poison=3;e.enemy.poison_damage=math.ceil(ability.poison*scale) end
     stunned=ability.stun and rng.chance(ability.stun) or false
@@ -204,11 +210,17 @@ function M.attack(p,part,skill)
    e.state="explore";e.enemy=nil;e.gold=e.gold+12;e.xp=e.xp+25
    d.statistics.enemies_killed=(d.statistics.enemies_killed or 0)+1
   elseif not stunned and not rng.chance(math.min(.95,s.dodge/100+(ability.evade or 0))) then
-   received=math.max(1,math.floor((e.enemy.attack-math.floor(s.defense/2))*(1-(ability.guard or 0))))
+   enemy_action=intent
+   local multiplier=intent=="crush" and 1.6 or 1
+   received=math.max(1,math.floor((e.enemy.attack*multiplier-math.floor(s.defense/2))*(1-(ability.guard or 0))))
+   if intent=="terror" then c.survival.stress=math.min(100,c.survival.stress+math.ceil(12*(1-s.fear_resistance/100))) end
+   if intent=="drain" then c.survival.mind=math.max(0,c.survival.mind-6) end
+   if intent=="venom" and not rng.chance(s.poison_resistance/100) then c.survival.stress=math.min(100,c.survival.stress+5);received=received+3 end
    c.survival.health=math.max(0,c.survival.health-received)
    if c.survival.health==0 then finish(d,c,false) end
   end
-  e.combat_log={skill=skill,damage=damage,received=received}
+  if e.enemy then e.enemy.turn=(e.enemy.turn or 0)+1 end
+  e.combat_log={skill=skill,damage=damage,received=received,enemy_action=enemy_action}
   d.rng_state=rng.get_state()
   return true
  end)
