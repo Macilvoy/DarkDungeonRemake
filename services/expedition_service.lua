@@ -138,14 +138,16 @@ local function breakdown(c,rng)
  if c.survival.mind>0 then c.mind_broken=nil end
  local max_mind=stats.calculate(c).max_mind
  local unstable=c.survival.mind>0 and c.survival.mind<=max_mind*.25
- if c.survival.stress>=100 or (unstable and rng.chance(.04)) then
+ local full_breakdown=c.survival.stress>=100
+ if full_breakdown or (unstable and rng.chance(.04)) then
   local pool={}
   for _,id in ipairs({"paranoia","hopelessness","irrationality","masochism"}) do
    if not has(c,"afflictions",id) then pool[#pool+1]=id end
   end
   if #pool>0 then add_condition(c,"afflictions",rng.choice(pool)) end
-  c.survival.stress=65
+  if full_breakdown then c.survival.stress=65 end
   c.survival.mind=math.max(0,c.survival.mind-10)
+  if c.survival.mind==0 then c.mind_broken=true end
  end
 end
 local function tick(d,c,rng)
