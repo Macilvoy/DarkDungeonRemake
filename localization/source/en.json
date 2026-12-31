@@ -412,5 +412,7 @@
   "intent.hex": "Hex — mind and stress attack",
   "intent.frenzy": "Frenzy — heavy attack",
   "intent.spores": "Spores — poison attack",
-  "intent.regrow": "Regrowth — restores health"
+  "intent.regrow": "Regrowth — restores health",
+  "ui.market_stock": "In stock:",
+  "ui.sold_out": "Sold out"
 }
