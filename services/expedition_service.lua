@@ -302,14 +302,22 @@ function M.advance(p,approach)
   local next_id=e.next_node or current.next
   if not next_id then return false,"error.action_unavailable" end
   e.next_node=nil;e.node=next_id
+  -- Repeated exposure along a straight corridor can escalate awareness.
   local look=e.layout.nodes[next_id]
-  local ahead=look and e.layout.nodes[look.next]
-  if ahead and (ahead.kind=="combat" or ahead.kind=="boss") then
-   local perception=stats.calculate(c).attributes.perception
-   ahead.awareness=ahead.awareness or "unaware"
-   if rng.chance(math.max(.05,math.min(.9,.25+(e.torch or 100)/250+(approach=="sneak" and -.25 or .1)-perception/100))) then
-    ahead.awareness=ahead.awareness=="unaware" and "suspicious" or "alerted"
+  local perception=stats.calculate(c).attributes.perception
+  local detection=math.max(.05,math.min(.9,.25+(e.torch or 100)/250+(approach=="sneak" and -.25 or .1)-perception/100))
+  for distance=1,4 do
+   if not look or look.kind=="junction" or not look.next then break end
+   local ahead=e.layout.nodes[look.next]
+   if not ahead then break end
+   if ahead.kind=="combat" or ahead.kind=="boss" then
+    ahead.awareness=ahead.awareness or "unaware"
+    if rng.chance(detection/distance) then
+     ahead.awareness=ahead.awareness=="unaware" and "suspicious" or "alerted"
+    end
+    break
    end
+   look=ahead
   end
   local tile=e.layout.nodes[next_id]
   if tile.kind=="exit" then
