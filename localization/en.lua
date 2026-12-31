@@ -229,4 +229,5 @@ return {
     ["stat.death_resistance"]="death resistance",
     ["stat.stress_gain"]="stress gain",
     ["stat.narrow_passage_stress"]="narrow passage stress",
+    ["ui.no_fallen"]="No fallen adventurers",
 }
