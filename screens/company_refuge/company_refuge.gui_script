@@ -502,10 +502,16 @@ render=function(self)
     elseif self.page=="dungeon" then
         label(self,540,1300,L.t("ui.forgotten_crypt"),2)
         label(self,540,1150,L.t("ui.find_exit"),1.5)
+        local ranks={"F","E","D","C","B","A","S"}
+        local unlocked=math.min(7,self.profile.company.rank_index or 1)
+        self.dungeon_rank=math.max(1,math.min(self.dungeon_rank or 1,unlocked))
+        button(self,540,900,900,100,L.t("ui.dungeon_rank").." "..ranks[self.dungeon_rank],function()
+            self.dungeon_rank=self.dungeon_rank%unlocked+1;render(self)
+        end)
         button(self,540,245,900,100,L.t("ui.enter_dungeon"),function()
             local c=selected(self)
             if not c then return end
-            local ok,err=expedition.start(self.profile,c.id)
+            local ok,err=expedition.start(self.profile,c.id,self.dungeon_rank)
             if ok then page(self,"expedition") else self.notice=L.t(err);render(self) end
         end)
     elseif self.page=="expedition" then
