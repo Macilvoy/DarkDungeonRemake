@@ -461,7 +461,7 @@
   "combat_outcome.catch_breath": "Enemy catches breath",
   "combat_outcome.dodged": "Attack dodged",
   "ui.result_loot": "Collected loot",
-  "ui.result_conditions": "Conditions gained",
+  "ui.result_conditions": "Conditions acquired during expedition",
   "ui.result_empty": "Nothing recorded",
   "ui.condition_context_combat": "During combat",
   "ui.condition_context_event": "During event",
