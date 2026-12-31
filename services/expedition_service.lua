@@ -59,12 +59,58 @@ function M.advance(p)
   if not e or not c or e.state~="explore" then return false,"error.action_unavailable" end
   local rng=random.new(d.rng_state)
   e.room=e.room+1
+  e.event_result=nil
   c.survival.hunger=math.min(100,c.survival.hunger+3)
   c.survival.stress=math.min(100,c.survival.stress+2*(stats.calculate(c).stress_gain or 1)*(stats.calculate(c).narrow_passage_stress or 1))
   if e.room>=8 then finish(d,c,true)
   elseif rng.chance(0.45) then
    e.state="combat";e.enemy={health=12+e.room*2,attack=5+e.room};e.combat_log=nil
-  elseif rng.chance(0.5) then e.gold=e.gold+8;e.loot=e.loot+1 end
+  else
+   local events={"junction","chest","trap","shrine"}
+   e.event=events[rng.integer(1,#events)]
+   e.state="event"
+  end
+  d.rng_state=rng.get_state()
+  return true
+ end)
+end
+local choices={junction={left=true,right=true},chest={open=true,leave=true},trap={disarm=true,avoid=true},shrine={pray=true,leave=true}}
+function M.choose(p,choice)
+ return change(p,function(d)
+  local e=d.expedition
+  local c=M.character(d)
+  if not e or not c or e.state~="event" or not choices[e.event] or not choices[e.event][choice] then return false,"error.action_unavailable" end
+  local rng=random.new(d.rng_state)
+  local st=stats.calculate(c)
+  e.event_result="safe"
+  if e.event=="junction" then
+   e.path=choice
+   if rng.chance(.35) then e.gold=e.gold+8;e.event_result="gold" end
+  elseif e.event=="chest" and choice=="open" then
+   if rng.chance(.75) then e.gold=e.gold+15;e.loot=e.loot+1;e.event_result="treasure"
+   else c.survival.stress=math.min(100,c.survival.stress+10);e.event_result="fright" end
+  elseif e.event=="trap" and choice=="disarm" then
+   if rng.chance(math.min(.9,.3+st.attributes.perception*.035)) then e.gold=e.gold+10;e.event_result="gold"
+   else
+    c.survival.health=math.max(0,c.survival.health-8)
+    c.injuries=c.injuries or {}
+    local found=false
+    for _,id in ipairs(c.injuries) do if id=="damaged_knee" then found=true end end
+    if not found then c.injuries[#c.injuries+1]="damaged_knee" end
+    e.event_result="injury"
+   end
+  elseif e.event=="shrine" and choice=="pray" then
+   if rng.chance(.65) then
+    c.positive_quirks=c.positive_quirks or {}
+    local found=false
+    for _,id in ipairs(c.positive_quirks) do if id=="resolute" then found=true end end
+    if not found then c.positive_quirks[#c.positive_quirks+1]="resolute" end
+    c.survival.stress=math.max(0,c.survival.stress-10)
+    e.event_result="blessing"
+   else c.survival.stress=math.min(100,c.survival.stress+15);e.event_result="fright" end
+  end
+  e.event=nil;e.state="explore"
+  if c.survival.health<=0 then finish(d,c,false);d.company.memorial[#d.company.memorial].cause="trap" end
   d.rng_state=rng.get_state()
   return true
  end)
