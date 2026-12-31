@@ -11,7 +11,8 @@ function M.generate(rng,rank,objective)
  local function event()
   local roll=rng.integer(1,100)
   local empty=78-(rank-1)*3
-  if roll<=empty then return "empty" end
+  if roll<=empty-20 then return "empty" end
+  if roll<=empty then return ({"camp","merchant","stranger","cursed_object","locked_door"})[math.floor((roll-(empty-20)-1)/4)+1] end
   if roll<=empty+10+(rank-1)*2 then return "combat" end
   if roll<=empty+15+(rank-1)*2 then return "trap" end
   if roll<=95 then return "chest" end
