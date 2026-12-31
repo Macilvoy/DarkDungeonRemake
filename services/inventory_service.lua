@@ -29,27 +29,47 @@ function M.buy(p,id,shop)
   return true
  end)
 end
-function M.sell(p,id,shop)
+function M.list(p,id)
+ local result={}
+ local stored=(p.company.equipment_instances or {})[id] or {}
+ for i=1,M.count(p,id) do result[i]=stored[i] or {template=id,rarity=1,upgrade=0,modifiers=items[id].modifiers} end
+ return result
+end
+function M.value(id,v)
+ return math.floor(items[id].price*({1,1.15,1.4,1.8,2.5})[(v and v.rarity) or 1]*(1+.2*((v and v.upgrade) or 0)))
+end
+local function index_of(list,uid)
+ if not uid then return 1 end
+ for i,v in ipairs(list or {}) do if v.uid==uid then return i end end
+end
+function M.sell(p,id,shop,uid)
  local item=items[id]
  if not item or item.shop~=shop then return false,"error.item_unavailable" end
  return transaction(p,function(c)
   if (c.inventory[id] or 0)<1 then return false,"error.item_unavailable" end
+  local value=item.price
+  if item.slot then
+   local list=c.equipment_instances[id];local index=index_of(list,uid)
+   if not index or not list[index] then return false,"error.item_unavailable" end
+   value=M.value(id,table.remove(list,index))
+  end
   c.inventory[id]=c.inventory[id]-1
-  if item.slot then table.remove(c.equipment_instances[id],1) end
-  c.gold=c.gold+math.floor(item.price/2)
+  c.gold=c.gold+math.floor(value/2)
   return true
  end)
 end
 local function available(c,id)
  for _,v in ipairs(c.roster) do if v.id==id and v.alive and not v.busy and not v.recovery then return v end end
 end
-function M.equip(p,character_id,id)
+function M.equip(p,character_id,id,uid)
  local item=items[id]
  if not item or not item.slot then return false,"error.item_unavailable" end
  return transaction(p,function(c)
   local v=available(c,character_id)
   if not v then return false,"error.adventurer_unavailable" end
   if (c.inventory[id] or 0)<1 then return false,"error.item_unavailable" end
+  local list=c.equipment_instances[id];local index=index_of(list,uid)
+  if not index or not list[index] then return false,"error.item_unavailable" end
   v.equipment=v.equipment or {}
   local old=v.equipment[item.slot]
   if old then
@@ -59,7 +79,7 @@ function M.equip(p,character_id,id)
   end
   c.inventory[id]=c.inventory[id]-1
   v.equipment[item.slot]=id
-  v.equipment_instances[item.slot]=table.remove(c.equipment_instances[id],1)
+  v.equipment_instances[item.slot]=table.remove(c.equipment_instances[id],index)
   v.equipment_upgrades=v.equipment_upgrades or {};v.equipment_upgrades[item.slot]=v.equipment_instances[item.slot].upgrade
   return true
  end)
