@@ -1,5 +1,6 @@
 local expedition=require("services.expedition_service")
 local dungeon_view=require("systems.dungeon_view")
+local company_view=require("systems.company_view")
 local inventory=require("services.inventory_service")
 local items=require("data.items")
 local L=require("systems.localization")
@@ -67,10 +68,34 @@ local function label(self,x,y,value,scale)
     self.nodes[#self.nodes+1]=n
     return n
 end
+local function text_width(value)
+    return math.max(1,select(2,tostring(value):gsub("[^\128-\191]","")))*9.5
+end
+local function fitted_label(self,x,y,value,scale,width)
+    return label(self,x,y,value,math.min(scale,width/text_width(value)))
+end
 local function button(self,x,y,w,h,value,fn)
-    local n=box(self,x,y,w,h,panel)
-    label(self,x,y,value,1.4)
+    box(self,x,y,w,h,vmath.vector4(.29,.24,.17,1))
+    local n=box(self,x,y,w-4,h-4,panel)
+    fitted_label(self,x,y,value,math.min(2.5,h/26),w-24)
     self.buttons[#self.buttons+1]={node=n,fn=fn}
+end
+local function image(self,atlas,frame,x,y,w,h,tint)
+    local n=box(self,x,y,w,h,tint or vmath.vector4(1,1,1,1))
+    gui.set_texture(n,atlas)
+    gui.play_flipbook(n,frame)
+    gui.set_size_mode(n,gui.SIZE_MODE_MANUAL)
+    gui.set_size(n,vmath.vector3(w,h,0))
+    return n
+end
+local function portrait(self,c,x,y,w,h)
+    box(self,x,y,w+6,h+6,vmath.vector4(.28,.23,.17,1))
+    image(self,"heroes","selector_alcove",x,y,w,h,vmath.vector4(.60,.58,.54,1))
+    local frame=company_view.hero(c)
+    if frame then
+        local width=math.min(w,h*company_view.hero_width/company_view.hero_height)
+        image(self,"heroes",frame,x,y,width,width*company_view.hero_height/company_view.hero_width)
+    end
 end
 -- Fit the existing fixed-width font to the mobile expedition layout.
 local function expedition_label(self,x,y,value,scale,max_width)
@@ -147,13 +172,12 @@ end
 local function character(self,c,show_conditions)
     local first=#self.nodes+1
     local s=stats.calculate(c)
-    label(self,540,1550,c.name.."  |  "..L.content(classes.definitions[c.class].name)..L.t("ui.lv")..c.level,1.6)
-    label(self,540,1460,L.t("ui.hp")..c.survival.health.."/"..s.max_health..L.t("ui.mind")..c.survival.mind.."/"..s.max_mind)
-    if c.recovery then label(self,540,1620,L.building(c.recovery.building)..L.t("ui.recovering"),1.2) end
-    label(self,540,1390,L.t("ui.stress")..c.survival.stress..L.t("ui.hunger")..c.survival.hunger)
-    label(self,540,1320,L.t("ui.atk")..s.attack..L.t("ui.def")..s.defense..L.t("ui.spd")..s.speed)
-    box(self,540,950,900,650,vmath.vector4(.09,.08,.07,1))
-    label(self,540,950,L.content(classes.definitions[c.class].name),2.2)
+    fitted_label(self,540,1550,c.name.."  |  "..L.content(classes.definitions[c.class].name)..L.t("ui.lv")..c.level,3.0,960)
+    fitted_label(self,540,1460,L.t("ui.hp")..c.survival.health.."/"..s.max_health..L.t("ui.mind")..c.survival.mind.."/"..s.max_mind,2.4,960)
+    if c.recovery then fitted_label(self,540,1620,L.building(c.recovery.building)..L.t("ui.recovering"),2.2,960) end
+    fitted_label(self,540,1390,L.t("ui.stress")..c.survival.stress..L.t("ui.hunger")..c.survival.hunger,2.4,960)
+    fitted_label(self,540,1320,L.t("ui.atk")..s.attack..L.t("ui.def")..s.defense..L.t("ui.spd")..s.speed,2.4,960)
+    portrait(self,c,540,950,960,650)
     if show_conditions ~= false then conditions(self,c,570) end
     self.slide_first=first
 end
@@ -172,8 +196,8 @@ render=function(self)
     box(self,540,960,1080,1920,vmath.vector4(.055,.05,.045,1))
     local title=({hub=L.t("ui.company_refuge"),town=L.t("ui.town"),roster=L.t("ui.company_roster"),building=L.building(self.building or ""),settings=L.t("ui.settings"),hero=L.t("ui.hero_details"),dungeon=L.t("ui.choose_expedition"),expedition=L.t("ui.expedition")})[self.page]
     if self.page~="expedition" then
-        label(self,540,1820,title or "",2.1)
-        if self.page~="settings" then label(self,540,1730,L.t("ui.gold")..self.profile.company.gold) end
+        fitted_label(self,540,1820,title or "",3.3,self.page=="hub" and 750 or 960)
+        if self.page~="settings" then fitted_label(self,540,1730,tostring(self.profile.company.gold)..L.t("ui.gold"),2.4,960) end
     end
     if self.page=="hub" then
         local gear=box(self,980,1820,110,110,panel)
@@ -186,11 +210,23 @@ render=function(self)
         box(self,980,1820,22,22,panel)
         self.buttons[#self.buttons+1]={node=gear,fn=function() page(self,"settings") end}
         local c=selected(self)
-        if c then character(self,c) else
-            box(self,540,950,900,650,panel);label(self,540,950,L.t("ui.empty_table"),2)
+        local st=c and stats.calculate(c)
+        if c then
+            fitted_label(self,540,1665,c.name.."  |  "..L.content(classes.definitions[c.class].name)..L.t("ui.lv")..c.level,2.8,960)
+            fitted_label(self,280,1595,L.t("ui.hp")..c.survival.health.."/"..st.max_health,2.3,450)
+            fitted_label(self,800,1595,L.t("ui.mind")..c.survival.mind.."/"..st.max_mind,2.3,450)
+            expedition_meter(self,280,1565,440,c.survival.health,st.max_health,vmath.vector4(.60,.20,.16,1))
+            expedition_meter(self,800,1565,440,c.survival.mind,st.max_mind,vmath.vector4(.25,.48,.60,1))
+            fitted_label(self,540,1520,L.t("ui.stress")..c.survival.stress..L.t("ui.hunger")..c.survival.hunger,2.2,960)
         end
-        button(self,540,245,720,80,L.t(modes[self.mode]),function() self.mode=self.mode%#modes+1;render(self) end)
-        button(self,540,135,900,100,c and L.t("ui.start_expedition") or L.t("ui.no_available_adventurer"),function()
+        box(self,540,1010,914,970,vmath.vector4(.28,.23,.17,1))
+        image(self,"refuge",company_view.refuge(c),540,1010,908,964)
+        if c then
+            fitted_label(self,540,496,L.t("ui.atk")..st.attack..L.t("ui.def")..st.defense..L.t("ui.spd")..st.speed,2.2,960)
+            conditions(self,c,423)
+        else fitted_label(self,540,470,L.t("ui.empty_table"),2.8,960) end
+        button(self,540,188,720,65,L.t(modes[self.mode]),function() self.mode=self.mode%#modes+1;render(self) end)
+        button(self,540,83,940,104,c and L.t("ui.start_expedition") or L.t("ui.no_available_adventurer"),function()
             if not selected(self) then return end
             if self.mode==1 then page(self,"dungeon") else self.notice=L.t("ui.multiplayer_not_implemented_yet");render(self) end
         end)
@@ -380,8 +416,7 @@ render=function(self)
             if c then
                 self.slide_first=#self.nodes+1
                 label(self,540,1550,c.name.." | "..L.content(classes.definitions[c.class].name),1.6)
-                box(self,540,1130,900,580,vmath.vector4(.09,.08,.07,1))
-                label(self,540,1130,L.content(classes.definitions[c.class].name),2.2)
+                portrait(self,c,540,1130,960,580)
                 local eligible=true
                 if building=="Sanitarium" then
                     local y=790
@@ -712,6 +747,9 @@ render=function(self)
         if self.page=="expedition" then
             box(self,540,335,980,52,vmath.vector4(.08,.045,.025,.96))
             expedition_label(self,540,335,self.notice,2.3)
+        elseif self.page=="hub" then
+            box(self,540,580,960,70,vmath.vector4(.065,.04,.025,.95))
+            fitted_label(self,540,580,self.notice,2.3,920)
         else label(self,540,340,self.notice,1.2) end
     end
     if self.slide_first and self.slide_last then

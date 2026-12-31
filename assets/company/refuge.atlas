@@ -1,0 +1,7 @@
+images { image: "/assets/company/refuge_empty.png" }
+images { image: "/assets/company/refuge_knight.png" }
+images { image: "/assets/company/refuge_rogue.png" }
+images { image: "/assets/company/refuge_mage.png" }
+margin: 0
+extrude_borders: 2
+inner_padding: 2

@@ -9,3 +9,9 @@ Naming and browser keyboard confirmed working by user. Refuge GUI, persistent ac
 - Replaced the enemy placeholder box with a rear-view combat mockup. Health/mind meters, objective, contextual actions, target selector, skill buttons, wounds and pack controls have separate areas; no gameplay or save schema changes.
 - The two corridor views and one generic combat image are shared temporary art for every biome, class and enemy. Movement and attack feedback are GUI transforms/tints, not navigable real-time 3D or skeletal animation.
 - New GUI-mock test exercises scene selection, pack interaction, input locking, single advance, combat entry, target selection and attack feedback. All Lua regression suites passed locally under texlua. Native Defold runtime and device layout still need verification.
+
+## 2026-12-31 — company visual prototype
+- Class-specific standing art with a stationary stone backdrop, fixed bottom CTA and compact conditional traits in the initial selector. The carousel clip is explicitly ordered beneath the CTA and name modal.
+- Refuge shows the selected class sitting at a candlelit table or an empty chair when no character is available. Legible name, resources, health/mind bars, survival/combat stats and contextual treatment controls; existing expedition and mode actions preserved.
+- Class art also replaces placeholder boxes in roster, recruitment and recovery cards. Dynamic button labels fit their allocated width; all previous game/service logic retained.
+- Added a mock GUI regression covering initial swipe, short-swipe reset, naming cancel/confirm, class-art selection, hub/roster transitions and empty/unavailable state. All Lua suites pass locally; native Defold runtime/device layout still unverified. Town map, detailed characters/equipment and animation are future visual work.

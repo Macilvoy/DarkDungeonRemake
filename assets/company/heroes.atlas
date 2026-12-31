@@ -1,0 +1,7 @@
+images { image: "/assets/company/selector_alcove.png" }
+images { image: "/assets/company/hero_knight.png" }
+images { image: "/assets/company/hero_rogue.png" }
+images { image: "/assets/company/hero_mage.png" }
+margin: 0
+extrude_borders: 2
+inner_padding: 2
