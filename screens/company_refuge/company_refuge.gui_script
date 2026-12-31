@@ -268,8 +268,8 @@ render=function(self)
                     local slot=self.hero_slot
                     local equipped=(c.equipment or {})[slot]
                     local available={}
-                    for id,item in pairs(items) do if item.slot==slot and inventory.count(self.profile,id)>0 then available[#available+1]=id end end
-                    table.sort(available)
+                    for id,item in pairs(items) do if item.slot==slot then for _,v in ipairs(inventory.list(self.profile,id)) do available[#available+1]=v end end end
+                    table.sort(available,function(a,b) if a.template==b.template then return (a.uid or "")<(b.uid or "") end return a.template<b.template end)
                     label(self,540,1390,L.t("slot."..slot),1.7)
                     local can_equip=c.alive and not c.busy and not c.recovery
                     local function act(ok,err)
@@ -282,13 +282,18 @@ render=function(self)
                     end
                     local first=((self.equipment_page or 1)-1)*5+1
                     for i=first,math.min(first+4,#available) do
-                        local id=available[i]
+                        local instance=available[i];local id=instance.template
                         local y=1150-(i-first)*160
                         local detail={}
-                        local keys={} for k in pairs(items[id].modifiers or {}) do keys[#keys+1]=k end table.sort(keys)
-                        for _,k in ipairs(keys) do detail[#detail+1]=L.t("stat."..k).." "..items[id].modifiers[k] end
+                        local keys={} for k in pairs(instance.modifiers or {}) do keys[#keys+1]=k end table.sort(keys)
+                        local current=(c.equipment_instances or {})[slot]
+                        for _,k in ipairs(keys) do
+                            local value=instance.modifiers[k];local old=(current and current.modifiers or (items[equipped] or {}).modifiers or {})[k] or 0
+                            local delta=value-old
+                            detail[#detail+1]=L.t("stat."..k).." "..value.." ("..(delta>=0 and "+" or "")..delta..")"
+                        end
                         if can_equip then
-                            button(self,540,y,940,90,L.t("item."..id).." x"..inventory.count(self.profile,id),function() act(inventory.equip(self.profile,c.id,id)) end)
+                            button(self,540,y,940,90,L.t("item."..id).." | "..L.t("rarity."..instance.rarity).." +"..instance.upgrade,function() act(inventory.equip(self.profile,c.id,id,instance.uid)) end)
                         else label(self,540,y,L.t("item."..id),1.4) end
                         label(self,540,y-65,table.concat(detail," | "),1.1)
                     end
@@ -417,6 +422,10 @@ render=function(self)
             local id=ids[self.shop_index]
             local item=items[id]
             local count=inventory.count(self.profile,id)
+            local copies=item.slot and inventory.list(self.profile,id) or {}
+            self.shop_copy=math.max(1,math.min(self.shop_copy or 1,#copies))
+            local instance=copies[self.shop_copy]
+            local modifiers=instance and instance.modifiers or item.modifiers
             local function act(ok,err)
                 self.notice=ok and L.t("ui.transaction_complete") or L.t(err)
                 render(self)
@@ -427,21 +436,22 @@ render=function(self)
             box(self,540,1120,850,420,panel)
             local y=1230
             local keys={}
-            for k in pairs(item.modifiers or {}) do keys[#keys+1]=k end
+            for k in pairs(modifiers or {}) do keys[#keys+1]=k end
             table.sort(keys)
             for _,k in ipairs(keys) do
-                local v=item.modifiers[k]
+                local v=modifiers[k]
                 label(self,540,y,L.t("stat."..k).." "..(v>0 and "+" or "")..v,1.6)
                 y=y-80
             end
             if #keys==0 then label(self,540,1120,L.t(item.loot and "ui.loot" or "ui.consumable"),1.6) end
             label(self,540,850,L.t("ui.owned").." "..count,1.5)
+            if instance then button(self,540,950,800,75,L.t("rarity."..instance.rarity).." +"..instance.upgrade.." | "..self.shop_copy.."/"..#copies,function() self.shop_copy=self.shop_copy%#copies+1;render(self) end) end
             self.slide_last=#self.nodes
             if not item.loot then
                 button(self,280,730,470,90,L.t("ui.buy").." "..item.price,function() act(inventory.buy(self.profile,id,shop)) end)
             end
             if count>0 then
-                button(self,800,730,470,90,L.t("ui.sell").." "..math.floor(item.price/2),function() act(inventory.sell(self.profile,id,shop)) end)
+                button(self,800,730,470,90,L.t("ui.sell").." "..math.floor(inventory.value(id,instance)/2),function() act(inventory.sell(self.profile,id,shop,instance and instance.uid)) end)
             end
             if item.slot then
                 local available={}
@@ -464,7 +474,7 @@ render=function(self)
                             button(self,800,230,470,90,L.t("ui.upgrade").." "..math.ceil(item.price*(level+1)/2),function() act(inventory.upgrade(self.profile,c.id,item.slot)) end)
                         end
                     elseif count>0 then
-                        button(self,540,230,900,90,L.t("ui.equip"),function() act(inventory.equip(self.profile,c.id,id)) end)
+                        button(self,540,230,900,90,L.t("ui.equip"),function() act(inventory.equip(self.profile,c.id,id,instance and instance.uid)) end)
                     end
                 end
             end
