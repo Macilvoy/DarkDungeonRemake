@@ -2,7 +2,9 @@
 ## Combat stability continuation
 Zero-Mind refusal now forfeits the selected action without granting the extra catch-breath bonus; normal turn recovery and the enemy response still occur. A spell that spends the last Mind executes before breakdown. If status damage leaves insufficient Mind before an action, the hero hesitates without a catch-breath bonus. These are provisional solo-turn rules; multiplayer turn normalization remains unfinished. Combat pack state resets after combat, zero-stock medical supplies are not clickable, and successful exploration supply use clears stale status-damage feedback.
 
-Verification: `luatex --luaonly tests/run.lua` passed all eight registered suites in the source-only Linux workspace. Lua 5.1, Defold build, and visual/device testing were unavailable locally; CI and in-engine acceptance remain necessary. The larger overhaul and P0 audit remain open.
+Verification: `luatex --luaonly tests/run.lua` passed all eight registered suites in the source-only Linux workspace; GitHub Actions run 53031595328 passed the combat stability slice with Lua 5.1. Defold build and visual/device testing were unavailable locally. The larger overhaul and P0 audit remain open.
+
+Pending loot no longer disappears on advance: open the pack, make room and take it, or explicitly leave it. Failed saves preserve the item. This rule and the pack controls have automated coverage, but the layout still needs a Defold or device check.
 
 Updated 2026-12-31. Baseline main: af71616c73c34afdf994dd47389031c629b21016.
 Latest baseline GitHub Actions run 53029371704 succeeded. This establishes automated Lua validation, NOT native visual acceptance or feature completeness.

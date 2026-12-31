@@ -20,9 +20,18 @@ function M.run()
   assert(expedition.load(p.expedition)==16)
   p.expedition.pending_loot="tomb_blade"
   assert(not expedition.take_loot(p))
+  local room=p.expedition.room
+  local moved,reason=expedition.advance(p)
+  assert(not moved and reason=="error.resolve_pending_loot" and p.expedition.room==room and p.expedition.pending_loot=="tomb_blade")
   assert(expedition.discard(p,"ration","supplies"))
   assert(expedition.take_loot(p))
   assert(expedition.load(p.expedition)==16)
+  p.expedition.pending_loot="tomb_blade"
+  save.save=function() return false end
+  assert(not expedition.leave_loot(p) and p.expedition.pending_loot=="tomb_blade")
+  save.save=function() return true end
+  assert(expedition.leave_loot(p) and not p.expedition.pending_loot)
+  assert(not expedition.leave_loot(p))
   local function exit_next(p)
    p.expedition.layout={rank=1,nodes={a={next="b"},b={kind="exit"}}}
    p.expedition.node="a"

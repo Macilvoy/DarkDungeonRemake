@@ -2,7 +2,8 @@
 
 ## 2026-12-31 — combat stability continuation
 - Corrected zero-Mind refusal and last-Mind skill execution, removed unintended catch-breath bonus on interrupted actions, and reset the combat inventory on leaving combat. Empty medical supplies no longer present an active use button; exploration healing clears stale damage feedback.
-- Added regressions for refusal, last-Mind casting, medical supply turn consumption and unavailable supplies. `luatex --luaonly tests/run.lua` passed all eight suites. Lua 5.1 CI, Defold build, and real visual testing remain to be verified. The broader overhaul remains in progress.
+- Added regressions for refusal, last-Mind casting, medical supply turn consumption and unavailable supplies. `luatex --luaonly tests/run.lua` passed all eight suites and GitHub Actions run 53031595328 passed Lua 5.1. Defold build and real visual testing remain to be verified. The broader overhaul remains in progress.
+- Pending ground loot now requires an explicit take or leave decision before movement. Save failure retains it; the source English catalog and generated Lua include the new messages. Local regression tests pass; in-engine visual testing remains outstanding.
 
 User reports local Defold 1.14.2 project launches with SDF font. Character generation test: 10,000 generated, 0..6 conditions counts 11/89/389/1492/3490/2982/1547, all assertions passed. User confirmed selector class/conditions, swipe, moving container, stationary background/button, short swipe reset and restart persistence. Actual code not yet uploaded or independently inspected. Naming prompt, hub transition, shared screen manager, hub, town, combat and multiplayer not implemented/verified. Empty hub resources were instructed but creation not confirmed. Next: upload local project, inspect tree, implement naming. No runtime tests performed by documentation author.
 

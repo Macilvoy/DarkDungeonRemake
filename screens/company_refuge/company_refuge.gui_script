@@ -822,7 +822,10 @@ render=function(self)
                         expedition_button(self,280,685,330,82,"<",function() self.pack_page=math.max(1,self.pack_page-1);render(self) end)
                         expedition_label(self,540,685,self.pack_page.."/"..pages,2.5,150)
                         expedition_button(self,800,685,330,82,">",function() self.pack_page=math.min(pages,self.pack_page+1);render(self) end)
-                        if e.pending_loot then expedition_button(self,540,270,940,98,L.t("ui.take_loot").." "..L.t("item."..e.pending_loot),function() act(expedition.take_loot(self.profile)) end) end
+                        if e.pending_loot then
+                            expedition_button(self,305,270,465,98,L.t("ui.take_loot").." "..L.t("item."..e.pending_loot),function() act(expedition.take_loot(self.profile)) end)
+                            expedition_button(self,775,270,465,98,L.t("ui.leave_loot"),function() act(expedition.leave_loot(self.profile)) end)
+                        end
                         expedition_button(self,540,145,940,98,L.t("ui.close_pack"),function() self.pack_open=false;render(self) end)
                     else
                         local function advance(approach)
