@@ -21,10 +21,6 @@ function M.options(c,building)
             end
         end
     end
-    if rule.stress and c.survival.stress>0 then
-        local level=math.max(1,math.ceil(math.min(c.survival.stress,rule.stress)/20))
-        result[#result+1]={id="stress",category="stress",severity=level,price=math.ceil(rule.price*level/2),duration=math.ceil(rule.duration*level/2),stress=rule.stress}
-    end
     if building=="Guild" then
         local known={}
         for _,id in ipairs(c.skills or {}) do known[id]=true end
@@ -101,6 +97,7 @@ function M.complete(p,now)
                     if not known then c.skills[#c.skills+1]=job.treatment_id end
                     c.skill_levels[job.treatment_id]=job.target_level
                 elseif job.treatment_id and categories[job.condition_category] then
+                    if rule.stress then c.survival.stress=math.max(0,c.survival.stress-rule.stress) end
                     local list=c[job.condition_category] or {}
                     for i,id in ipairs(list) do
                         if id==job.treatment_id then table.remove(list,i);break end
