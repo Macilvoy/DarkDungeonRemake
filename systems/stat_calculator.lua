@@ -149,6 +149,16 @@ function M.calculate(character)
     stats.dodge=stats.dodge*precision
     stats.speed=stats.speed*speed
 
+    local mind=clamp((character.survival or {}).mind or stats.max_mind,0,stats.max_mind)
+    local ratio=mind/math.max(1,stats.max_mind)
+    local mental=ratio==0 and 5 or ratio<=.25 and 4 or ratio<=.5 and 3 or ratio<=.75 and 2 or 1
+    stats.stress_gain=stats.stress_gain*({1,1.25,1.5,2,2.5})[mental]
+    stats.accuracy=stats.accuracy*({1,1,.85,.70,.45})[mental]
+    if mental==5 then stats.attack=stats.attack*.5;stats.magic_attack=stats.magic_attack*.5 end
+    stats.max_stamina=math.max(15,math.floor((30+a.endurance*3)*power))
+    stats.stamina_recovery=math.max(1,math.floor((4+a.endurance*.4)*precision))
+    stats.stamina_efficiency=math.min(35,a.agility)
+    if (character.equipment or {}).armor=="chainmail" then stats.stamina_efficiency=math.max(0,stats.stamina_efficiency-10) end
     local percentage_stats = {
         "accuracy",
         "dodge",
