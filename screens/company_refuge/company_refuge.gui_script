@@ -545,8 +545,12 @@ render=function(self)
             label(self,540,850,L.t("ui.owned").." "..count,1.5)
             if instance then button(self,540,950,800,75,L.t("rarity."..instance.rarity).." +"..instance.upgrade.." | "..self.shop_copy.."/"..#copies,function() self.shop_copy=self.shop_copy%#copies+1;render(self) end) end
             self.slide_last=#self.nodes
-            if not item.loot then
+            local stock=inventory.stock(self.profile,id)
+            if stock~=nil then label(self,540,800,L.t("ui.market_stock").." "..stock,1.5) end
+            if not item.loot and (stock==nil or stock>0) then
                 button(self,280,730,470,90,L.t("ui.buy").." "..item.price,function() act(inventory.buy(self.profile,id,shop)) end)
+            elseif stock==0 then
+                label(self,280,730,L.t("ui.sold_out"),1.5)
             end
             if count>0 then
                 button(self,800,730,470,90,L.t("ui.sell").." "..math.floor(inventory.value(id,instance)/2),function() act(inventory.sell(self.profile,id,shop,instance and instance.uid)) end)
