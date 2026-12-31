@@ -84,19 +84,22 @@ local function finish(d,c,won)
  e.state=won and "victory" or "death"
 end
 local parts={"head","torso","left_arm","right_arm","left_leg","right_leg"}
-local function anatomy(enemy,rng)
+local function anatomy(enemy,rng,rank)
  if enemy.parts then return enemy.parts end
  local hp=math.max(1,enemy.health)
  enemy.parts={};enemy.part_max={}
  local profile=enemies.anatomy(enemy.id)
+ rank=math.max(1,math.min(7,math.floor(tonumber(rank) or 1)))
+ local missing=(enemy.boss and {3,3,2,2,1,1,0} or {10,8,6,5,3,2,1})[rank]
+ local damaged=(enemy.boss and {15,13,11,9,7,5,3} or {30,26,22,18,14,10,5})[rank]
  for _,part in ipairs(profile.parts) do
   local max=math.ceil(hp*(part=="torso" and 1 or part=="head" and .45 or .35))
   enemy.part_max[part]=max
   local value=max
   if rng and part~="torso" and not (part=="head" and profile.head_fatal) then
    local roll=rng.integer(1,100)
-   if roll<=(enemy.boss and 2 or 7) then value=0
-   elseif roll<=(enemy.boss and 12 or 30) then value=math.max(1,math.floor(max*.45)) end
+   if roll<=missing then value=0
+   elseif roll<=missing+damaged then value=math.max(1,math.floor(max*.45)) end
   end
   enemy.parts[part]=value
  end
@@ -156,7 +159,7 @@ function M.advance(p)
   elseif tile.kind=="combat" or tile.kind=="boss" then
    e.state="combat";local biome=biomes.biomes[e.biome or "crypt"];e.enemy={id=rng.choice(enemies.families[e.biome or "crypt"]),health=12+math.floor(e.room/3)+((e.layout.rank or 1)-1)*5+biome.health,attack=5+math.floor(e.room/6)+((e.layout.rank or 1)-1)*2+biome.attack};e.combat_log=nil
    if tile.kind=="boss" then e.enemy.boss=true;e.enemy.id="boss_"..(e.biome or "crypt");e.enemy.health=e.enemy.health*2;e.enemy.attack=e.enemy.attack+3 end
-   anatomy(e.enemy,rng)
+   anatomy(e.enemy,rng,e.layout and e.layout.rank or 1)
   elseif tile.kind~="empty" then
    e.event=tile.kind;e.state="event"
   end
