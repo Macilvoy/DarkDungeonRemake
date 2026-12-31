@@ -1,3 +1,5 @@
+local inventory=require("services.inventory_service")
+local items=require("data.items")
 local L=require("systems.localization")
 local recovery=require("services.recovery_service")
 local recovery_rules=require("data.recovery_rules")
@@ -50,7 +52,7 @@ local function button(self,x,y,w,h,value,fn)
     self.buttons[#self.buttons+1]={node=n,fn=fn}
 end
 local function page(self,name)
-    if name=="building" then self.recovery_index=1;self.treatment_index=1 end
+    if name=="building" then self.recovery_index=1;self.treatment_index=1;self.shop_index=1;self.shop_character=1 end
     if name=="building" and self.page~="building" then self.building_parent=self.page end
     self.dismiss_id=nil
     self.page=name
@@ -284,6 +286,66 @@ render=function(self)
                     end)
                 else label(self,540,245,L.t("ui.unavailable")) end
             else label(self,540,950,L.t("ui.no_adventurers_need_this_service"),1.4) end
+        elseif self.building=="Blacksmith" or self.building=="Market" or self.building=="Nomad Wagon" then
+            local shop=self.building
+            local ids={}
+            for id,item in pairs(items) do if item.shop==shop then ids[#ids+1]=id end end
+            table.sort(ids)
+            self.shop_index=math.max(1,math.min(self.shop_index or 1,#ids))
+            local id=ids[self.shop_index]
+            local item=items[id]
+            local count=inventory.count(self.profile,id)
+            local function act(ok,err)
+                self.notice=ok and L.t("ui.transaction_complete") or L.t(err)
+                render(self)
+            end
+            self.slide_first=#self.nodes+1
+            label(self,540,1510,L.t("item."..id),2)
+            label(self,540,1410,self.shop_index.."/"..#ids,1.2)
+            box(self,540,1120,850,420,panel)
+            local y=1230
+            local keys={}
+            for k in pairs(item.modifiers or {}) do keys[#keys+1]=k end
+            table.sort(keys)
+            for _,k in ipairs(keys) do
+                local v=item.modifiers[k]
+                label(self,540,y,L.t("stat."..k).." "..(v>0 and "+" or "")..v,1.6)
+                y=y-80
+            end
+            if #keys==0 then label(self,540,1120,L.t(item.loot and "ui.loot" or "ui.consumable"),1.6) end
+            label(self,540,850,L.t("ui.owned").." "..count,1.5)
+            self.slide_last=#self.nodes
+            if not item.loot then
+                button(self,280,730,470,90,L.t("ui.buy").." "..item.price,function() act(inventory.buy(self.profile,id,shop)) end)
+            end
+            if count>0 then
+                button(self,800,730,470,90,L.t("ui.sell").." "..math.floor(item.price/2),function() act(inventory.sell(self.profile,id,shop)) end)
+            end
+            if item.slot then
+                local available={}
+                for _,c in ipairs(self.profile.company.roster) do
+                    if c.alive and not c.busy and not c.recovery then available[#available+1]=c end
+                end
+                self.shop_character=math.max(1,math.min(self.shop_character or 1,#available))
+                local c=available[self.shop_character]
+                if c then
+                    button(self,540,600,900,85,c.name.."  ("..self.shop_character.."/"..#available..")",function()
+                        self.shop_character=self.shop_character%#available+1
+                        render(self)
+                    end)
+                    local equipped=(c.equipment or {})[item.slot]
+                    local level=(c.equipment_upgrades or {})[item.slot] or 0
+                    label(self,540,505,equipped and (L.t("item."..equipped).." +"..level) or L.t("ui.empty_slot"),1.4)
+                    if equipped==id then
+                        button(self,280,230,470,90,L.t("ui.unequip"),function() act(inventory.unequip(self.profile,c.id,item.slot)) end)
+                        if shop=="Blacksmith" and level<3 then
+                            button(self,800,230,470,90,L.t("ui.upgrade").." "..math.ceil(item.price*(level+1)/2),function() act(inventory.upgrade(self.profile,c.id,item.slot)) end)
+                        end
+                    elseif count>0 then
+                        button(self,540,230,900,90,L.t("ui.equip"),function() act(inventory.equip(self.profile,c.id,id)) end)
+                    end
+                end
+            end
         elseif self.building=="Town Hall" then
             local rank=company.rank(self.profile)
             local next_rank=rules.ranks[(self.profile.company.rank_index or 1)+1]
@@ -408,6 +470,11 @@ function on_input(self,id,a)
             if self.page=="hub" then page(self,dy>0 and "roster" or "town")
             elseif dy>0 then page(self,self.page=="building" and (self.building_parent or "town") or "hub") end
             return true
+        end
+        if direction and self.page=="building" and (self.building=="Blacksmith" or self.building=="Market" or self.building=="Nomad Wagon") then
+            local count=0
+            for _,item in pairs(items) do if item.shop==self.building then count=count+1 end end
+            if slide(self,direction,count,"shop_index") then return true end
         end
         if self.drag_card and direction then
             local key=self.page=="roster" and "index" or (recovery_rules[self.building] and "recovery_index" or "recruit_index")
