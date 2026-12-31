@@ -431,5 +431,6 @@
   "surprise.hero_surprised": "Ambushed!",
   "surprise.normal": "Normal encounter",
   "ui.new_condition": "New condition",
-  "ui.positive_condition": "Positive condition"
+  "ui.positive_condition": "Positive condition",
+  "ui.action_refused": "Mental breakdown: action refused"
 }
