@@ -17,7 +17,7 @@ function M.load(e)
 end
 local function drop(e,rng,boss)
  local t=loot_tables[e.biome or "crypt"]
- local roll=rng.integer(1,100)
+ local roll=math.max(1,rng.integer(1,100)-math.floor((100-(e.torch or 100))*.15))
  local id=(boss or roll<=5+((e.layout or {}).rank or 1)) and t.rare or roll<=35 and t.valuable or t.common
  if M.load(e)>=M.capacity then e.loot_notice="full";e.pending_loot=id;return end
  e.cargo=e.cargo or {};e.cargo[id]=(e.cargo[id] or 0)+1;e.loot_notice=id
@@ -83,6 +83,12 @@ function M.start(p,id,offer_id,provisions)
     d.expedition.objective=offer.objective or "find_exit"
     d.expedition.relics=0
     d.expedition.layout=dungeon.generate(rng,rank,d.expedition.objective)
+    local ids={} for id in pairs(d.expedition.layout.nodes) do ids[#ids+1]=id end;table.sort(ids)
+    for _,id in ipairs(ids) do
+     local tile=d.expedition.layout.nodes[id]
+     if tile.kind=="combat" then tile.enemy_id=rng.choice(enemies.families[offer.biome]) end
+     if tile.kind=="boss" then tile.enemy_id="boss_"..offer.biome end
+    end
     d.company.dungeon_offers=nil
     d.expedition.node=d.expedition.layout.entrance
     d.rng_state=rng.get_state()
@@ -291,13 +297,13 @@ function M.advance(p,approach)
    d.rng_state=rng.get_state()
    finish(d,c,true)
   elseif tile.kind=="combat" or tile.kind=="boss" then
-   e.state="combat";local biome=biomes.biomes[e.biome or "crypt"];e.enemy={id=rng.choice(enemies.families[e.biome or "crypt"]),health=12+math.floor(e.room/3)+((e.layout.rank or 1)-1)*5+biome.health,attack=5+math.floor(e.room/6)+((e.layout.rank or 1)-1)*2+biome.attack};e.combat_log=nil
+   e.state="combat";local biome=biomes.biomes[e.biome or "crypt"];e.enemy={id=tile.enemy_id or rng.choice(enemies.families[e.biome or "crypt"]),health=12+math.floor(e.room/3)+((e.layout.rank or 1)-1)*5+biome.health,attack=5+math.floor(e.room/6)+((e.layout.rank or 1)-1)*2+biome.attack};e.combat_log=nil
    if tile.kind=="boss" then e.enemy.boss=true;e.enemy.id="boss_"..(e.biome or "crypt");e.enemy.health=e.enemy.health*2;e.enemy.attack=e.enemy.attack+3 end
    e.enemy.max_health=e.enemy.health;e.cooldowns={}
    anatomy(e.enemy,rng,e.layout and e.layout.rank or 1)
    local st=stats.calculate(c)
-   local hero=({25,20,15,10,5})[light]+st.attributes.perception-10+(approach=="sneak" and 12 or 0)
-   local foe=({5,10,20,35,50})[light]+10-st.attributes.perception
+   local hero=math.max(0,math.min(80,({25,20,15,10,5})[light]+st.attributes.perception-10+(approach=="sneak" and 12 or 0)+(c.class=="rogue" and 5 or 0)-((c.equipment or {}).armor=="chainmail" and 8 or 0)))
+   local foe=math.max(0,math.min(100-hero,({5,10,20,35,50})[light]+10-st.attributes.perception))
    local roll=rng.integer(1,100)
    e.surprise=roll<=hero and "enemy_surprised" or roll<=hero+foe and "hero_surprised" or "normal"
    e.stamina=math.floor(st.max_stamina*(e.surprise=="enemy_surprised" and 1 or e.surprise=="hero_surprised" and .25 or .65))
@@ -420,6 +426,9 @@ function M.attack(p,part,skill)
   local known=skill=="catch_breath"
   for _,id in ipairs(c.skills or {}) do if id==skill then known=true end end
   local ability=abilities[skill]
+  local limbs=c.body_parts or {}
+  local no_arms=limbs.left_arm and limbs.left_arm.missing and limbs.right_arm and limbs.right_arm.missing
+  if no_arms and (skill=="slash" or skill=="cleave" or skill=="stab" or skill=="poison_strike" or skill=="shield_bash" or skill=="ambush") then return false,"error.action_unavailable" end
   if not known or not ability then return false,"error.action_unavailable" end
   if M.cooldown(e,skill)>0 then return false,"error.skill_cooldown" end
   local initial=stats.calculate(c)
@@ -434,6 +443,7 @@ function M.attack(p,part,skill)
   e.cooldowns=e.cooldowns or {}
   for id,n in pairs(e.cooldowns) do e.cooldowns[id]=math.max(0,n-1) end
   e.cooldowns[skill]=cooldowns[skill] or 0
+  if c.survival.mind<cost then cost=c.survival.mind end
   c.survival.mind=math.max(0,c.survival.mind-cost)
   local s=stats.calculate(c)
   local level=(c.skill_levels or {})[skill] or 1
