@@ -370,5 +370,15 @@
   "item.healing_salve": "Healing salve",
   "error.not_enough_supplies": "Not enough supplies",
   "error.supply_not_needed": "This supply is not needed now",
-  "death.starvation": "Died of starvation"
+  "death.starvation": "Died of starvation",
+  "ui.pack": "Pack",
+  "error.pack_full": "Pack full — no room for loot",
+  "item.burial_relic": "Burial relic",
+  "item.cave_crystal": "Cave crystal",
+  "item.sewer_pearl": "Sewer pearl",
+  "item.ancient_resin": "Ancient resin",
+  "item.tomb_blade": "Tomb blade",
+  "item.crystal_staff": "Crystal staff",
+  "item.plague_ward": "Plague ward",
+  "item.root_mail": "Root mail"
 }
