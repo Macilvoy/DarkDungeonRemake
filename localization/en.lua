@@ -1,5 +1,7 @@
 -- Generated from JSON; do not edit.
 return {
+    ["ui.market_stock"]="In stock:",
+    ["ui.sold_out"]="Sold out",
     ["biome.caverns"]="Hollow Caverns",
     ["biome.crypt"]="Forgotten Crypt",
     ["biome.sewers"]="Sunken Sewers",
