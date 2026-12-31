@@ -423,7 +423,7 @@ return {
     ["ui.relieve_stress"]="Relieve stress",
     ["ui.required_expeditions"]="Required expeditions: ",
     ["ui.rest_and_realize_experience"]="Rest and realize experience",
-    ["ui.result_conditions"]="Conditions gained",
+    ["ui.result_conditions"]="Conditions acquired during expedition",
     ["ui.result_empty"]="Nothing recorded",
     ["ui.result_loot"]="Collected loot",
     ["ui.retreat"]="Retreat",
