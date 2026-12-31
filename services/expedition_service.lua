@@ -26,7 +26,12 @@ function M.intent(enemy)
  if enemy.boss and enemy.max_health and enemy.health<=enemy.max_health/2 and (enemy.turn or 0)%3==2 then
   return ({boss_crypt="hex",boss_caverns="frenzy",boss_sewers="spores",boss_woods="regrow"})[enemy.id] or enemies.intent(enemy)
  end
- return enemies.intent(enemy)
+ local intent=enemies.intent(enemy)
+ -- Telegraph an affordable alternative rather than wasting a heavy attack.
+ if (enemy.stamina or 50)<24 and (intent=="crush" or intent=="frenzy") then
+  return "strike"
+ end
+ return intent
 end
 local function copy(v)
  if type(v)~="table" then return v end
