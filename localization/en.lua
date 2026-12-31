@@ -372,4 +372,10 @@ return {
     ["condition_desc.infection"]="Reduces endurance and maximum health.",
     ["death.bleeding"]="Bled to death",
     ["death.poisoned"]="Died of poisoning",
+    ["ui.provisions"]="Provisions",
+    ["item.antidote"]="Antidote",
+    ["item.healing_salve"]="Healing salve",
+    ["error.not_enough_supplies"]="Not enough supplies",
+    ["error.supply_not_needed"]="This supply is not needed now",
+    ["death.starvation"]="Died of starvation",
 }
