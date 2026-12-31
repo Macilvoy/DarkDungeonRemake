@@ -83,6 +83,55 @@ local function finish(d,c,won)
  end
  e.state=won and "victory" or "death"
 end
+local parts={"head","torso","left_arm","right_arm","left_leg","right_leg"}
+local function anatomy(enemy,rng)
+ if enemy.parts then return enemy.parts end
+ local hp=math.max(1,enemy.health)
+ enemy.parts={};enemy.part_max={}
+ local profile=enemies.anatomy(enemy.id)
+ for _,part in ipairs(profile.parts) do
+  local max=math.ceil(hp*(part=="torso" and 1 or part=="head" and .45 or .35))
+  enemy.part_max[part]=max
+  local value=max
+  if rng and part~="torso" and not (part=="head" and profile.head_fatal) then
+   local roll=rng.integer(1,100)
+   if roll<=(enemy.boss and 2 or 7) then value=0
+   elseif roll<=(enemy.boss and 12 or 30) then value=math.max(1,math.floor(max*.45)) end
+  end
+  enemy.parts[part]=value
+ end
+ return enemy.parts
+end
+function M.targets(enemy)
+ local result={}
+ for _,part in ipairs(enemies.anatomy(enemy.id).parts) do
+  if not enemy.parts or (enemy.parts[part] or 0)>0 then result[#result+1]=part end
+ end
+ return result
+end
+function M.wounds(enemy)
+ local result={}
+ for _,part in ipairs(enemies.anatomy(enemy.id).parts) do
+  local hp=enemy.parts and enemy.parts[part]
+  local max=enemy.part_max and enemy.part_max[part]
+  if hp==0 then result[#result+1]={part=part,missing=true}
+  elseif hp and max and hp<=max*.5 then result[#result+1]={part=part,missing=false} end
+ end
+ return result
+end
+local function penalties(enemy)
+ local profile=enemies.anatomy(enemy.id)
+ local power,dodge=0,0
+ for _,w in ipairs(M.wounds(enemy)) do
+  local severity=w.missing and 1 or .5
+  local part=w.part
+  if part:find("arm") or part:find("branch") then power=power+(profile.arm_power or 0)*severity
+  elseif part:find("wing") then power=power+(profile.wing_power or 0)*severity;dodge=dodge+(profile.wing_dodge or 0)*severity
+  elseif part:find("leg") or part:find("root") then power=power+(profile.leg_power or 0)*severity;dodge=dodge+(profile.leg_dodge or 0)*severity
+  elseif part=="head" then power=power+.15*severity end
+ end
+ return math.min(.85,power),math.min(.6,dodge)
+end
 function M.advance(p)
  return change(p,function(d)
   local e=d.expedition
@@ -107,6 +156,7 @@ function M.advance(p)
   elseif tile.kind=="combat" or tile.kind=="boss" then
    e.state="combat";local biome=biomes.biomes[e.biome or "crypt"];e.enemy={id=rng.choice(enemies.families[e.biome or "crypt"]),health=12+math.floor(e.room/3)+((e.layout.rank or 1)-1)*5+biome.health,attack=5+math.floor(e.room/6)+((e.layout.rank or 1)-1)*2+biome.attack};e.combat_log=nil
    if tile.kind=="boss" then e.enemy.boss=true;e.enemy.id="boss_"..(e.biome or "crypt");e.enemy.health=e.enemy.health*2;e.enemy.attack=e.enemy.attack+3 end
+   anatomy(e.enemy,rng)
   elseif tile.kind~="empty" then
    e.event=tile.kind;e.state="event"
   end
@@ -161,20 +211,6 @@ function M.choose(p,choice)
   return true
  end)
 end
-local parts={"head","torso","left_arm","right_arm","left_leg","right_leg"}
-local function anatomy(enemy)
- if enemy.parts then return enemy.parts end
- local hp=math.max(1,enemy.health)
- enemy.parts={head=math.ceil(hp*.45),torso=hp,left_arm=math.ceil(hp*.35),right_arm=math.ceil(hp*.35),left_leg=math.ceil(hp*.4),right_leg=math.ceil(hp*.4)}
- return enemy.parts
-end
-function M.targets(enemy)
- local result={}
- for _,part in ipairs(parts) do
-  if not enemy.parts or (enemy.parts[part] or 0)>0 then result[#result+1]=part end
- end
- return result
-end
 local abilities={
  slash={power=1},guard={guard=.65},shield_bash={power=.7,stun=.65},cleave={power=1.5},
  stab={power=1,accuracy=.15},evade={evade=.75},poison_strike={power=.8,poison=3},ambush={power=1.7},
@@ -200,14 +236,13 @@ function M.attack(p,part,skill)
   local scale=1+(level-1)*.25
   local damage=0
   local enemy_def=enemies.definition(e.enemy.id)
-  local arms=(body.left_arm<=0 and 1 or 0)+(body.right_arm<=0 and 1 or 0)
-  local legs=(body.left_leg<=0 and 1 or 0)+(body.right_leg<=0 and 1 or 0)
+  local power_penalty,dodge_penalty=penalties(e.enemy)
   local intent=enemies.intent(e.enemy)
   local enemy_action="none"
   local stunned=false
   if ability.restore then c.survival.mind=math.min(s.max_mind,c.survival.mind+math.floor(ability.restore*scale)) end
   if ability.power then
-   local chance=math.min(.98,(part=="head" and .55 or part=="torso" and .9 or .75)*s.accuracy/100+(ability.accuracy or 0)-math.max(0,(enemy_def.dodge or 0)-legs*.1)+legs*.08)
+   local chance=math.min(.98,(part=="head" and .55 or part=="torso" and .9 or .75)*s.accuracy/100+(ability.accuracy or 0)-math.max(0,(enemy_def.dodge or 0)-dodge_penalty)+dodge_penalty*.5)
    if rng.chance(chance) then
     local power=ability.magic and s.magic_attack or s.attack
     damage=math.max(1,math.floor(power*ability.power*scale*(part=="head" and 1.6 or 1)*.55))
@@ -216,7 +251,7 @@ function M.attack(p,part,skill)
     if ability.poison then e.enemy.poison=3;e.enemy.poison_damage=math.ceil(ability.poison*scale) end
     stunned=ability.stun and rng.chance(ability.stun) or false
     body[part]=math.max(0,body[part]-damage)
-    if body[part]==0 and (part=="head" or part=="torso") then damage=math.max(damage,e.enemy.health) end
+    if body[part]==0 and (part=="torso" or part=="head" and enemies.anatomy(e.enemy.id).head_fatal) then damage=math.max(damage,e.enemy.health) end
    end
   end
   if e.enemy.poison and e.enemy.poison>0 then
@@ -231,7 +266,7 @@ function M.attack(p,part,skill)
   elseif not stunned and not rng.chance(math.min(.95,s.dodge/100+(ability.evade or 0))) then
    enemy_action=intent
    local multiplier=intent=="crush" and 1.6 or 1
-   received=math.max(1,math.floor((e.enemy.attack*multiplier*(1-arms*.25)-math.floor(s.defense/2))*(1-(ability.guard or 0))))
+   received=math.max(1,math.floor((e.enemy.attack*multiplier*(1-(penalties(e.enemy)))-math.floor(s.defense/2))*(1-(ability.guard or 0))))
    if intent=="terror" then c.survival.stress=math.min(100,c.survival.stress+math.ceil(12*(1-s.fear_resistance/100))) end
    if intent=="drain" then c.survival.mind=math.max(0,c.survival.mind-6) end
    if intent=="venom" and not rng.chance(s.poison_resistance/100) then c.survival.stress=math.min(100,c.survival.stress+5);received=received+3 end
