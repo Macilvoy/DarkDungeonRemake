@@ -247,10 +247,7 @@ function M.discard(p,id,category)
   return true
  end)
 end
-function M.use_supply(p,id)
- return change(p,function(d)
-  local e=d.expedition;local c=M.character(d)
-  if not e or not c or e.state~="explore" then return false,"error.action_unavailable" end
+local function apply_supply(e,c,id)
   if not e.supplies or (e.supplies[id] or 0)<1 then return false,"error.not_enough_supplies" end
   local function remove(condition)
    for i,v in ipairs(c.injuries or {}) do if v==condition then table.remove(c.injuries,i);return true end end
@@ -265,6 +262,18 @@ function M.use_supply(p,id)
   else return false,"error.supply_not_needed" end
   e.supplies[id]=e.supplies[id]-1
   return true
+
+end
+function M.use_supply(p,id)
+ local e=p.expedition
+ if e and e.state=="combat" then
+  if id=="torch" or id=="ration" then return false,"error.action_unavailable" end
+  return M.attack(p,M.targets(e.enemy)[1],"supply:"..id)
+ end
+ return change(p,function(d)
+  local e=d.expedition;local c=M.character(d)
+  if not e or not c or e.state~="explore" then return false,"error.action_unavailable" end
+  return apply_supply(e,c,id)
  end)
 end
 function M.extinguish(p)
@@ -435,9 +444,11 @@ function M.attack(p,part,skill)
   if not e or not c or e.state~="combat" then return false,"error.action_unavailable" end
   local body=anatomy(e.enemy)
   if not body[part] or body[part]<=0 then return false,"error.action_unavailable" end
-  local known=skill=="catch_breath"
+  local supply=skill:match("^supply:(.+)$")
+  if supply and supply~="bandage" and supply~="antidote" and supply~="healing_salve" then return false,"error.action_unavailable" end
+  local known=skill=="catch_breath" or supply~=nil
   for _,id in ipairs(c.skills or {}) do if id==skill then known=true end end
-  local ability=abilities[skill]
+  local ability=supply and {} or abilities[skill]
   local limbs=c.body_parts or {}
   local no_arms=limbs.left_arm and limbs.left_arm.missing and limbs.right_arm and limbs.right_arm.missing
   if no_arms and (skill=="slash" or skill=="cleave" or skill=="stab" or skill=="poison_strike" or skill=="shield_bash" or skill=="ambush") then return false,"error.action_unavailable" end
@@ -447,6 +458,7 @@ function M.attack(p,part,skill)
   e.stamina=e.stamina or initial.max_stamina
   local stamina_cost=M.stamina_cost(c,skill)
   if e.stamina<stamina_cost then return false,"error.not_enough_stamina" end
+  if supply then local ok,err=apply_supply(e,c,supply);if not ok then return false,err end end
   e.stamina=e.stamina-stamina_cost
   local cost=ability.mind or 0
   if c.survival.mind<cost then return false,"error.not_enough_mind" end
@@ -460,7 +472,7 @@ function M.attack(p,part,skill)
    skill="catch_breath";ability=abilities.catch_breath;cost=0
   end
   c.survival.mind=math.max(0,c.survival.mind-cost)
-  if skill~="catch_breath" and c.survival.mind==0 and rng.chance(.25) then
+  if not supply and skill~="catch_breath" and c.survival.mind==0 and rng.chance(.25) then
    e.stamina=math.min(initial.max_stamina,e.stamina+stamina_cost)
    c.survival.mind=math.min(initial.max_mind,c.survival.mind+cost)
    skill="catch_breath";ability=abilities.catch_breath
