@@ -549,6 +549,7 @@ render=function(self)
                     box(self,540,1130,260,360,panel)
                     label(self,540,1130,L.t("enemy."..(e.enemy.id or "crypt_guardian")),1.4)
                     label(self,540,900,L.t("ui.hp")..e.enemy.health,1.4)
+                    label(self,540,790,L.t("intent."..expedition.intent(e.enemy)),1.2)
                     self.combat_part=self.combat_part or "torso"
                     button(self,540,650,900,80,L.t("ui.attack_"..self.combat_part),function()
                         self.combat_part=self.combat_part=="torso" and "head" or "torso";render(self)
