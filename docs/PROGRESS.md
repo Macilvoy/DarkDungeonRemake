@@ -2,7 +2,7 @@
 
 ## 2027-01-01 — projected dungeon and combat visuals
 - Procedural textured first-person corridors for all four biomes; tile-space perspective, depth fog, torch visibility, stop-at-junction/door/exit rules, camera travel and darkness eye markers. Original class-specific rear heroes, enemy/prop sprites, and status icon atlas.
-- Class and enemy silhouettes now appear separately in fight scenes with attack, reaction, evasion and defeat feedback. New condition reveal and persistent acquisition history; separate paginated results and loot. All eight Lua suites pass locally. Added a native portrait smoke workflow; native and device validation remain a distinct acceptance requirement.
+- Class and enemy silhouettes now appear separately in fight scenes with attack, reaction, evasion and defeat feedback. New condition reveal and persistent acquisition history; separate paginated results and loot. All eight Lua suites pass locally. Native Defold 1.14.2 Linux portrait smoke passed (run 53049543994); real screenshot inspection covers exploration before/after a step, combat entry, and completed Guard turn. Lua 5.1 CI run 53049543916 also passed. PR #6 merged as d2d9d34. Device and full menu acceptance remain open.
 - Art remains original low-poly placeholder work. Free-turn branching geometry, backtracking, richer rooms, rigged art, sound, party presentation and device polish remain.
 
 ## 2026-12-31 — solo turn resolution
