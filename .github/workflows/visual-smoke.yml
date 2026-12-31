@@ -53,15 +53,18 @@ jobs:
           mkdir -p visual-artifacts
           export LIBGL_ALWAYS_SOFTWARE=1
           export ALSOFT_DRIVERS=null
-          app=$(find "$RUNNER_TEMP/dark-dungeon" -type f -name DarkDungeonRE -print -quit)
+          find "$RUNNER_TEMP/dark-dungeon" -type f -printf '%p %m\n'
+          app=$(find "$RUNNER_TEMP/dark-dungeon" -type f -executable -print -quit)
           test -n "$app"
+          echo "Launching $app"
+          file "$app"
           export APP="$app"
           xvfb-run -a -s "-screen 0 1280x2160x24" bash -eu -o pipefail <<'SH'
           "$APP" > visual-artifacts/engine.log 2>&1 &
           pid=$!
-          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          trap 'status=$?; kill "$pid" 2>/dev/null || true; cat visual-artifacts/engine.log; exit "$status"' EXIT
           for i in $(seq 1 30); do
-            window=$(xdotool search --onlyvisible --name DarkDungeonRE 2>/dev/null | head -1 || true)
+            window=$(xdotool search --onlyvisible --pid "$pid" 2>/dev/null | head -1 || true)
             if test -n "$window" && grep -Eq 'VISUAL_FRAME[[:space:]]+explore[[:space:]]+true' visual-artifacts/engine.log; then break; fi
             kill -0 "$pid"; sleep 1
           done
