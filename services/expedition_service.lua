@@ -60,34 +60,64 @@ function M.advance(p)
   local rng=random.new(d.rng_state)
   e.room=e.room+1
   c.survival.hunger=math.min(100,c.survival.hunger+3)
-  c.survival.stress=math.min(100,c.survival.stress+2)
+  c.survival.stress=math.min(100,c.survival.stress+2*(stats.calculate(c).stress_gain or 1)*(stats.calculate(c).narrow_passage_stress or 1))
   if e.room>=8 then finish(d,c,true)
   elseif rng.chance(0.45) then
-   e.state="combat";e.enemy={health=12+e.room*2,attack=5+e.room}
+   e.state="combat";e.enemy={health=12+e.room*2,attack=5+e.room};e.combat_log=nil
   elseif rng.chance(0.5) then e.gold=e.gold+8;e.loot=e.loot+1 end
   d.rng_state=rng.get_state()
   return true
  end)
 end
-function M.attack(p,part)
+local abilities={
+ slash={power=1},guard={guard=.65},shield_bash={power=.7,stun=.65},cleave={power=1.5},
+ stab={power=1,accuracy=.15},evade={evade=.75},poison_strike={power=.8,poison=3},ambush={power=1.7},
+ arcane_bolt={power=1,magic=true,mind=3},meditate={restore=10},fireball={power=1.7,magic=true,mind=8},ward={guard=.8,mind=4}
+}
+function M.attack(p,part,skill)
  return change(p,function(d)
   local e=d.expedition
   local c=M.character(d)
   if not e or not c or e.state~="combat" then return false,"error.action_unavailable" end
+  if part~="head" and part~="torso" then return false,"error.action_unavailable" end
+  local known=false
+  for _,id in ipairs(c.skills or {}) do if id==skill then known=true end end
+  local ability=abilities[skill]
+  if not known or not ability then return false,"error.action_unavailable" end
+  local cost=ability.mind or 0
+  if c.survival.mind<cost then return false,"error.not_enough_mind" end
+  c.survival.mind=c.survival.mind-cost
   local rng=random.new(d.rng_state)
   local s=stats.calculate(c)
-  local chance=part=="head" and 0.55 or 0.9
-  if rng.chance(chance*s.accuracy/100) then
-   local power=c.class=="mage" and s.magic_attack or s.attack
-   e.enemy.health=e.enemy.health-math.max(1,math.floor(power*(part=="head" and 1.6 or 1)*0.55))
+  local level=(c.skill_levels or {})[skill] or 1
+  local scale=1+(level-1)*.25
+  local damage=0
+  local stunned=false
+  if ability.restore then c.survival.mind=math.min(s.max_mind,c.survival.mind+math.floor(ability.restore*scale)) end
+  if ability.power then
+   local chance=math.min(.98,(part=="head" and .55 or .9)*s.accuracy/100+(ability.accuracy or 0))
+   if rng.chance(chance) then
+    local power=ability.magic and s.magic_attack or s.attack
+    damage=math.max(1,math.floor(power*ability.power*scale*(part=="head" and 1.6 or 1)*.55))
+    if rng.chance(s.critical_chance/100) then damage=math.floor(damage*1.5) end
+    if ability.poison then e.enemy.poison=3;e.enemy.poison_damage=math.ceil(ability.poison*scale) end
+    stunned=ability.stun and rng.chance(ability.stun) or false
+   end
   end
+  if e.enemy.poison and e.enemy.poison>0 then
+   damage=damage+(e.enemy.poison_damage or 3);e.enemy.poison=e.enemy.poison-1
+  end
+  e.enemy.health=e.enemy.health-damage
+  local received=0
   if e.enemy.health<=0 then
    e.state="explore";e.enemy=nil;e.gold=e.gold+12;e.xp=e.xp+25
    d.statistics.enemies_killed=(d.statistics.enemies_killed or 0)+1
-  else
-   c.survival.health=math.max(0,c.survival.health-math.max(1,e.enemy.attack-math.floor(s.defense/2)))
+  elseif not stunned and not rng.chance(math.min(.95,s.dodge/100+(ability.evade or 0))) then
+   received=math.max(1,math.floor((e.enemy.attack-math.floor(s.defense/2))*(1-(ability.guard or 0))))
+   c.survival.health=math.max(0,c.survival.health-received)
    if c.survival.health==0 then finish(d,c,false) end
   end
+  e.combat_log={skill=skill,damage=damage,received=received}
   d.rng_state=rng.get_state()
   return true
  end)
