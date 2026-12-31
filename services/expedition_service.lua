@@ -47,7 +47,7 @@ local function finish(d,c,won)
   c.alive=false
   d.statistics.characters_lost=(d.statistics.characters_lost or 0)+1
   d.company.memorial=d.company.memorial or {}
-  d.company.memorial[#d.company.memorial+1]={id=c.id,name=c.name,class=c.class,level=c.level}
+  d.company.memorial[#d.company.memorial+1]={id=c.id,name=c.name,class=c.class,level=c.level,cause="crypt_guardian",dungeon="forgotten_crypt"}
   if d.company.selected_character_id==c.id then d.company.selected_character_id=nil end
  end
  e.state=won and "victory" or "death"
