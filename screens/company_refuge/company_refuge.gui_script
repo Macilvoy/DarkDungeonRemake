@@ -189,6 +189,7 @@ local function scene_node(self,e)
     return n
 end
 local function page(self,name)
+    if name~="expedition" then self.condition_notice=nil end
     if name=="building" then self.recovery_index=1;self.treatment_index=1;self.shop_index=1;self.shop_character=1 end
     if name=="building" and self.page~="building" then self.building_parent=self.page end
     self.dismiss_id=nil
@@ -907,7 +908,7 @@ render=function(self)
         self.buttons={}
         box(self,540,960,1080,1920,vmath.vector4(0,0,0,.72))
         box(self,540,960,980,460,entry.positive and vmath.vector4(.07,.16,.10,.99) or vmath.vector4(.19,.045,.035,.99))
-        expedition_label(self,540,1110,entry.positive and "POSITIVE CONDITION" or "NEW CONDITION",2.2,940)
+        expedition_label(self,540,1110,L.t(entry.positive and "ui.positive_condition" or "ui.new_condition"),2.2,940)
         expedition_label(self,540,1010,entry.name,3.6,940)
         if entry.description~="" then expedition_label(self,540,925,entry.description,2.1,900) end
         expedition_button(self,540,790,600,90,L.t("ui.close_status"),function()
