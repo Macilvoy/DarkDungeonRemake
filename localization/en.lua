@@ -284,4 +284,5 @@ return {
     ["death.trap"]="Killed by a dungeon trap",
     ["condition_desc.resolute"]="15% less stress gain, fear resistance +5.",
     ["content.resolute"]="Resolute",
+    ["ui.dungeon_rank"]="Dungeon rank",
 }
