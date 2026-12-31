@@ -22,7 +22,12 @@ local function drop(e,rng,boss)
  if M.load(e)>=M.capacity then e.loot_notice="full";e.pending_loot=id;return end
  e.cargo=e.cargo or {};e.cargo[id]=(e.cargo[id] or 0)+1;e.loot_notice=id
 end
-M.intent=enemies.intent
+function M.intent(enemy)
+ if enemy.boss and enemy.max_health and enemy.health<=enemy.max_health/2 and (enemy.turn or 0)%3==2 then
+  return ({boss_crypt="hex",boss_caverns="frenzy",boss_sewers="spores",boss_woods="regrow"})[enemy.id] or enemies.intent(enemy)
+ end
+ return enemies.intent(enemy)
+end
 local function copy(v)
  if type(v)~="table" then return v end
  local t={} for k,x in pairs(v) do t[k]=copy(x) end return t
@@ -263,6 +268,7 @@ function M.advance(p)
   elseif tile.kind=="combat" or tile.kind=="boss" then
    e.state="combat";local biome=biomes.biomes[e.biome or "crypt"];e.enemy={id=rng.choice(enemies.families[e.biome or "crypt"]),health=12+math.floor(e.room/3)+((e.layout.rank or 1)-1)*5+biome.health,attack=5+math.floor(e.room/6)+((e.layout.rank or 1)-1)*2+biome.attack};e.combat_log=nil
    if tile.kind=="boss" then e.enemy.boss=true;e.enemy.id="boss_"..(e.biome or "crypt");e.enemy.health=e.enemy.health*2;e.enemy.attack=e.enemy.attack+3 end
+   e.enemy.max_health=e.enemy.health;e.cooldowns={}
    anatomy(e.enemy,rng,e.layout and e.layout.rank or 1)
   elseif tile.kind~="empty" then
    e.event=tile.kind;e.state="event"
@@ -353,6 +359,8 @@ function M.choose(p,choice)
   return true
  end)
 end
+local cooldowns={shield_bash=2,cleave=2,evade=1,poison_strike=2,ambush=3,meditate=2,fireball=2,ward=2}
+function M.cooldown(e,skill) return (e.cooldowns or {})[skill] or 0 end
 local abilities={
  slash={power=1},guard={guard=.65},shield_bash={power=.7,stun=.65},cleave={power=1.5},
  stab={power=1,accuracy=.15},evade={evade=.75},poison_strike={power=.8,poison=3},ambush={power=1.7},
@@ -369,10 +377,14 @@ function M.attack(p,part,skill)
   for _,id in ipairs(c.skills or {}) do if id==skill then known=true end end
   local ability=abilities[skill]
   if not known or not ability then return false,"error.action_unavailable" end
+  if M.cooldown(e,skill)>0 then return false,"error.skill_cooldown" end
   local cost=ability.mind or 0
   if c.survival.mind<cost then return false,"error.not_enough_mind" end
   local rng=random.new(d.rng_state)
   if not tick(d,c,rng) then d.rng_state=rng.get_state();return true end
+  e.cooldowns=e.cooldowns or {}
+  for id,n in pairs(e.cooldowns) do e.cooldowns[id]=math.max(0,n-1) end
+  e.cooldowns[skill]=cooldowns[skill] or 0
   c.survival.mind=math.max(0,c.survival.mind-cost)
   local s=stats.calculate(c)
   local level=(c.skill_levels or {})[skill] or 1
@@ -380,7 +392,7 @@ function M.attack(p,part,skill)
   local damage=0
   local enemy_def=enemies.definition(e.enemy.id)
   local power_penalty,dodge_penalty=penalties(e.enemy)
-  local intent=enemies.intent(e.enemy)
+  local intent=M.intent(e.enemy)
   local enemy_action="none"
   local stunned=false
   if ability.restore then c.survival.mind=math.min(s.max_mind,c.survival.mind+math.floor(ability.restore*scale)) end
@@ -405,11 +417,14 @@ function M.attack(p,part,skill)
   if e.enemy.health<=0 then
    if e.enemy.boss or rng.chance(.35) then drop(e,rng,e.enemy.boss) end
    if e.enemy.boss then e.boss_defeated=true;e.gold=e.gold+35;e.xp=e.xp+50 end
-   e.state="explore";e.enemy=nil;e.gold=e.gold+12;e.xp=e.xp+25
+   e.state="explore";e.enemy=nil;e.cooldowns={};e.gold=e.gold+12;e.xp=e.xp+25
    d.statistics.enemies_killed=(d.statistics.enemies_killed or 0)+1
   elseif not stunned and not rng.chance(math.min(.95,s.dodge/100+(ability.evade or 0))) then
    enemy_action=intent
-   local multiplier=intent=="crush" and 1.6 or 1
+   local multiplier=intent=="crush" and 1.6 or intent=="frenzy" and 1.8 or intent=="spores" and .7 or 1
+   if intent=="spores" and not rng.chance(s.poison_resistance/100) then add_condition(c,"injuries","poisoned") end
+   if intent=="hex" then c.survival.mind=math.max(0,c.survival.mind-10);c.survival.stress=math.min(100,c.survival.stress+8) end
+   if intent=="regrow" then e.enemy.health=math.min(e.enemy.max_health or e.enemy.health,e.enemy.health+5) end
    received=math.max(1,math.floor((e.enemy.attack*multiplier*(1-(penalties(e.enemy)))-math.floor(s.defense/2))*(1-(ability.guard or 0))))
    if intent=="terror" then c.survival.stress=math.min(100,c.survival.stress+math.ceil(12*(1-s.fear_resistance/100))) end
    if intent=="drain" then c.survival.mind=math.max(0,c.survival.mind-6) end
