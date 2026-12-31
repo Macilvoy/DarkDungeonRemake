@@ -564,11 +564,33 @@ render=function(self)
                     end
                 elseif e.state=="explore" then
                     label(self,540,1450,L.t("ui.hunger").." "..c.survival.hunger.."/100",1.3)
-                    for i,item in ipairs({"ration","bandage","antidote","healing_salve"}) do
-                        local id=item;local count=(e.supplies or {})[id] or 0
-                        if count>0 then button(self,i%2==1 and 280 or 800,255-math.floor((i-1)/2)*105,480,90,L.t("item."..id).." x"..count,function() act(expedition.use_supply(self.profile,id)) end) end
+                    if self.pack_open then
+                        local entries={}
+                        for _,category in ipairs({"supplies","cargo"}) do
+                            local ids={} for id,count in pairs(e[category] or {}) do if count>0 then ids[#ids+1]=id end end;table.sort(ids)
+                            for _,id in ipairs(ids) do entries[#entries+1]={id=id,category=category,count=e[category][id]} end
+                        end
+                        local pages=math.max(1,math.ceil(#entries/6))
+                        self.pack_page=math.max(1,math.min(pages,self.pack_page or 1))
+                        box(self,540,1010,980,850,panel)
+                        for i=1,6 do
+                            local entry=entries[(self.pack_page-1)*6+i]
+                            if entry then
+                                local id,category=entry.id,entry.category
+                                local y=1330-(i-1)*105
+                                label(self,330,y,L.t("item."..id).." x"..entry.count,1.1)
+                                if category=="supplies" then button(self,670,y,150,75,L.t("ui.use"),function() act(expedition.use_supply(self.profile,id)) end) end
+                                button(self,860,y,190,75,L.t("ui.discard"),function() act(expedition.discard(self.profile,id,category)) end)
+                            end
+                        end
+                        button(self,300,700,300,75,"<",function() self.pack_page=math.max(1,self.pack_page-1);render(self) end)
+                        button(self,780,700,300,75,">",function() self.pack_page=math.min(pages,self.pack_page+1);render(self) end)
+                        if e.pending_loot then button(self,540,255,900,90,L.t("ui.take_loot").." "..L.t("item."..e.pending_loot),function() act(expedition.take_loot(self.profile)) end) end
+                        button(self,540,150,900,90,L.t("ui.close_pack"),function() self.pack_open=false;render(self) end)
+                    else
+                        button(self,540,1000,600,180,L.t("ui.advance"),function() act(expedition.advance(self.profile)) end)
+                        button(self,540,150,900,90,L.t("ui.pack").." "..expedition.load(e).."/"..expedition.capacity,function() self.pack_open=true;self.pack_page=1;render(self) end)
                     end
-                    button(self,540,1000,600,180,L.t("ui.advance"),function() act(expedition.advance(self.profile)) end)
                 else
                     box(self,540,1130,260,360,panel)
                     label(self,540,1130,L.t("enemy."..(e.enemy.id or "crypt_guardian")),1.4)
