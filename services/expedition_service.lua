@@ -291,6 +291,15 @@ function M.advance(p,approach)
   local next_id=e.next_node or current.next
   if not next_id then return false,"error.action_unavailable" end
   e.next_node=nil;e.node=next_id
+  local look=e.layout.nodes[next_id]
+  local ahead=look and e.layout.nodes[look.next]
+  if ahead and (ahead.kind=="combat" or ahead.kind=="boss") then
+   local perception=stats.calculate(c).attributes.perception
+   ahead.awareness=ahead.awareness or "unaware"
+   if rng.chance(math.max(.05,math.min(.9,.25+(e.torch or 100)/250+(approach=="sneak" and -.25 or .1)-perception/100))) then
+    ahead.awareness=ahead.awareness=="unaware" and "suspicious" or "alerted"
+   end
+  end
   local tile=e.layout.nodes[next_id]
   if tile.kind=="exit" then
    if e.objective=="recover_relics" and (e.relics or 0)<2 or e.objective=="defeat_boss" and not e.boss_defeated then return false,"error.objective_incomplete" end
@@ -304,6 +313,7 @@ function M.advance(p,approach)
    local st=stats.calculate(c)
    local hero=math.max(0,math.min(80,({25,20,15,10,5})[light]+st.attributes.perception-10+(approach=="sneak" and 12 or 0)+(c.class=="rogue" and 5 or 0)-((c.equipment or {}).armor=="chainmail" and 8 or 0)))
    local foe=math.max(0,math.min(100-hero,({5,10,20,35,50})[light]+10-st.attributes.perception))
+   if tile.awareness=="alerted" then hero=0;foe=math.min(100,foe+20) elseif tile.awareness=="suspicious" then hero=math.floor(hero*.5);foe=math.min(100-hero,foe+10) end
    local roll=rng.integer(1,100)
    e.surprise=roll<=hero and "enemy_surprised" or roll<=hero+foe and "hero_surprised" or "normal"
    e.stamina=math.floor(st.max_stamina*(e.surprise=="enemy_surprised" and 1 or e.surprise=="hero_surprised" and .25 or .65))
@@ -403,7 +413,7 @@ function M.choose(p,choice)
   return true
  end)
 end
-local cooldowns={shield_bash=2,cleave=2,evade=1,poison_strike=2,ambush=3,meditate=2,fireball=2,ward=2}
+local cooldowns={}
 function M.cooldown(e,skill) return (e.cooldowns or {})[skill] or 0 end
 local abilities={
  slash={power=1},guard={guard=.65},shield_bash={power=.7,stun=.65},cleave={power=1.5},
@@ -443,7 +453,10 @@ function M.attack(p,part,skill)
   e.cooldowns=e.cooldowns or {}
   for id,n in pairs(e.cooldowns) do e.cooldowns[id]=math.max(0,n-1) end
   e.cooldowns[skill]=cooldowns[skill] or 0
-  if c.survival.mind<cost then cost=c.survival.mind end
+  if c.survival.mind<cost then
+   e.stamina=math.min(initial.max_stamina,e.stamina+stamina_cost)
+   skill="catch_breath";ability=abilities.catch_breath;cost=0
+  end
   c.survival.mind=math.max(0,c.survival.mind-cost)
   local s=stats.calculate(c)
   local level=(c.skill_levels or {})[skill] or 1
