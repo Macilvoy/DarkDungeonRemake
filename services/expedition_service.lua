@@ -2,6 +2,7 @@ local save=require("services.save_service")
 local stats=require("systems.stat_calculator")
 local random=require("systems.random")
 local dungeon=require("systems.dungeon_generator")
+local biomes=require("data.dungeons")
 local M={}
 local function copy(v)
  if type(v)~="table" then return v end
@@ -21,17 +22,35 @@ function M.character(p)
   if p.expedition and c.id==p.expedition.character_id then return c end
  end
 end
-function M.start(p,id,rank)
+function M.offers(p)
+ if p.company.dungeon_offers and #p.company.dungeon_offers>0 then return true end
+ return change(p,function(d)
+  local rng=random.new(d.rng_state)
+  local pool={} for i,id in ipairs(biomes.order) do pool[i]=id end
+  local offers={}
+  local unlocked=math.min(7,d.company.rank_index or 1)
+  for i=1,rng.integer(1,4) do
+   local biome=table.remove(pool,rng.integer(1,#pool))
+   offers[i]={id=i,biome=biome,rank=rng.integer(math.max(1,unlocked-2),unlocked),objective="find_exit"}
+  end
+  d.company.dungeon_offers=offers;d.rng_state=rng.get_state()
+  return true
+ end)
+end
+function M.start(p,id,offer_id)
  return change(p,function(d)
   if d.expedition then return false,"error.expedition_active" end
-  rank=math.floor(tonumber(rank) or 1)
-  if rank<1 or rank>math.min(7,d.company.rank_index or 1) then return false,"error.action_unavailable" end
+  local offer=(d.company.dungeon_offers or {})[offer_id]
+  if not offer then return false,"error.action_unavailable" end
+  local rank=offer.rank
   for _,c in ipairs(d.company.roster) do
    if c.id==id and c.alive and not c.busy and not c.recovery then
     c.busy=true
     d.expedition={character_id=id,room=0,state="explore",gold=0,loot=0,xp=0}
     local rng=random.new(d.rng_state)
+    d.expedition.biome=offer.biome
     d.expedition.layout=dungeon.generate(rng,rank)
+    d.company.dungeon_offers=nil
     d.expedition.node=d.expedition.layout.entrance
     d.rng_state=rng.get_state()
     d.statistics.expeditions_started=(d.statistics.expeditions_started or 0)+1
@@ -54,7 +73,7 @@ local function finish(d,c,won)
   c.alive=false
   d.statistics.characters_lost=(d.statistics.characters_lost or 0)+1
   d.company.memorial=d.company.memorial or {}
-  d.company.memorial[#d.company.memorial+1]={id=c.id,name=c.name,class=c.class,level=c.level,cause="crypt_guardian",dungeon="forgotten_crypt"}
+  d.company.memorial[#d.company.memorial+1]={id=c.id,name=c.name,class=c.class,level=c.level,cause=(biomes.biomes[e.biome or "crypt"]).enemy,dungeon=e.biome or "crypt"}
   if d.company.selected_character_id==c.id then d.company.selected_character_id=nil end
  end
  e.state=won and "victory" or "death"
@@ -79,7 +98,7 @@ function M.advance(p)
   local tile=e.layout.nodes[next_id]
   if tile.kind=="exit" then finish(d,c,true)
   elseif tile.kind=="combat" then
-   e.state="combat";e.enemy={health=12+math.floor(e.room/3)+((e.layout.rank or 1)-1)*5,attack=5+math.floor(e.room/6)+((e.layout.rank or 1)-1)*2};e.combat_log=nil
+   e.state="combat";local biome=biomes.biomes[e.biome or "crypt"];e.enemy={id=biome.enemy,health=12+math.floor(e.room/3)+((e.layout.rank or 1)-1)*5+biome.health,attack=5+math.floor(e.room/6)+((e.layout.rank or 1)-1)*2+biome.attack};e.combat_log=nil
   elseif tile.kind~="empty" then
    e.event=tile.kind;e.state="event"
   end
@@ -106,7 +125,10 @@ function M.choose(p,choice)
   elseif e.event=="trap" and choice=="disarm" then
    if rng.chance(math.min(.9,.3+st.attributes.perception*.035)) then e.gold=e.gold+10;e.event_result="gold"
    else
-    c.survival.health=math.max(0,c.survival.health-8)
+    local biome=e.biome or "crypt"
+    c.survival.health=math.max(0,c.survival.health-(biome=="caverns" and 12 or 8))
+    if biome=="sewers" then c.survival.stress=math.min(100,c.survival.stress+12) end
+    if biome=="woods" then c.survival.hunger=math.min(100,c.survival.hunger+8) end
     c.injuries=c.injuries or {}
     local found=false
     for _,id in ipairs(c.injuries) do if id=="damaged_knee" then found=true end end
@@ -124,7 +146,7 @@ function M.choose(p,choice)
    else c.survival.stress=math.min(100,c.survival.stress+15);e.event_result="fright" end
   end
   e.event=nil;e.state="explore"
-  if c.survival.health<=0 then finish(d,c,false);d.company.memorial[#d.company.memorial].cause="trap" end
+  if c.survival.health<=0 then finish(d,c,false);d.company.memorial[#d.company.memorial].cause=biomes.biomes[e.biome or "crypt"].hazard end
   d.rng_state=rng.get_state()
   return true
  end)
