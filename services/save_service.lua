@@ -1,4 +1,5 @@
 local M = {}
+local equipment = require("systems.equipment_instances")
 
 local APPLICATION_ID = "dark_dungeons"
 local SAVE_NAME = "profile"
@@ -50,6 +51,10 @@ function M.load()
         return nil, "Unsupported save version"
     end
 
+    if type(result.company) ~= "table" or type(result.company.roster) ~= "table" or type(result.rng_state) ~= "number" then
+        return nil, "Invalid profile structure"
+    end
+    equipment.ensure(result)
     return result
 end
 
