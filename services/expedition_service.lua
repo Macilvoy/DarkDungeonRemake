@@ -90,14 +90,14 @@ local function anatomy(enemy,rng,rank)
  enemy.parts={};enemy.part_max={}
  local profile=enemies.anatomy(enemy.id)
  rank=math.max(1,math.min(7,math.floor(tonumber(rank) or 1)))
- local missing=(enemy.boss and {3,3,2,2,1,1,0} or {10,8,6,5,3,2,1})[rank]
- local damaged=(enemy.boss and {15,13,11,9,7,5,3} or {30,26,22,18,14,10,5})[rank]
+ local missing=(enemy.boss and {15,10,6,3,1,0,0} or {30,22,14,8,3,1,0})[rank]
+ local damaged=(enemy.boss and {40,32,24,15,7,2,0.1} or {50,45,36,26,14,5,0.5})[rank]
  for _,part in ipairs(profile.parts) do
   local max=math.ceil(hp*(part=="torso" and 1 or part=="head" and .45 or .35))
   enemy.part_max[part]=max
   local value=max
   if rng and part~="torso" and not (part=="head" and profile.head_fatal) then
-   local roll=rng.integer(1,100)
+   local roll=rng.integer(1,1000)/10
    if roll<=missing then value=0
    elseif roll<=missing+damaged then value=math.max(1,math.floor(max*.45)) end
   end
