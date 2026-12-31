@@ -138,21 +138,41 @@ local function scene_node(self,e)
         local light=e.torch or 100
         local shade=.12+.88*light/100
         gui.set_color(n,vmath.vector4(shade,shade,shade,1))
-        for _,tile in ipairs(dungeon_view.visible(e)) do
-            if tile.kind~="empty" then
-                local y=1050-160/(tile.distance)
-                if light==0 then
-                    if tile.kind=="combat" or tile.kind=="boss" then
-                        box(self,526,y,9,5,vmath.vector4(.95,.12,.08,1))
-                        box(self,554,y,9,5,vmath.vector4(.95,.12,.08,1))
-                    end
-                else
-                    local a=1/tile.distance
-                    local marker=box(self,540,y,55*a,120*a,vmath.vector4(.12,.10,.08,.8))
-                    if tile.kind=="combat" or tile.kind=="boss" then
-                        box(self,540-12*a,y+25*a,5*a,4*a,vmath.vector4(.8,.15,.08,a))
-                        box(self,540+12*a,y+25*a,5*a,4*a,vmath.vector4(.8,.15,.08,a))
-                    end
+        local visible=dungeon_view.visible(e)
+        for i=#visible,1,-1 do
+            local tile=visible[i]
+            local scale=.72^(tile.distance-1)
+            local y=1050-155*scale
+            local enemy=tile.kind=="combat" or tile.kind=="boss"
+            local function detail(x,dy,w,h,color)
+                local child=box(self,540+x*scale,y+dy*scale,w*scale,h*scale,color)
+                gui.set_parent(child,n,true)
+            end
+            if light==0 then
+                if enemy then
+                    detail(-14,70,9,5,vmath.vector4(.95,.12,.08,1))
+                    detail(14,70,9,5,vmath.vector4(.95,.12,.08,1))
+                end
+            elseif tile.kind~="empty" then
+                local fade=math.max(.12,shade*scale)
+                local dark=vmath.vector4(.12*fade,.10*fade,.08*fade,1)
+                if enemy then
+                    local large=tile.kind=="boss" and 1.5 or 1
+                    detail(0,55,62*large,100*large,dark)
+                    detail(0,126,42*large,42*large,dark)
+                    detail(-42,42,18,85,dark)
+                    detail(42,42,18,85,dark)
+                    detail(-17,-25,23,70,dark)
+                    detail(17,-25,23,70,dark)
+                    detail(-10,128,5,4,vmath.vector4(.8*fade,.15*fade,.08,1))
+                    detail(10,128,5,4,vmath.vector4(.8*fade,.15*fade,.08,1))
+                elseif tile.kind=="chest" then
+                    detail(0,-30,110,58,dark)
+                    detail(0,-8,105,5,vmath.vector4(.45*fade,.32*fade,.15*fade,1))
+                elseif tile.kind=="junction" or tile.kind=="exit" or tile.kind=="locked_door" then
+                    detail(0,65,135,250,dark)
+                elseif tile.kind~="trap" then
+                    detail(0,25,55,120,dark)
                 end
             end
         end
@@ -660,7 +680,7 @@ render=function(self)
         self.provisions=self.provisions or {}
         label(self,540,1600,L.t("ui.pack").." "..expedition.load({supplies=self.provisions}).."/"..expedition.capacity,1.3)
         for i,item in ipairs({"ration","bandage","antidote","healing_salve","torch"}) do
-            local id=item;local y=1450-(i-1)*240
+            local id=item;local y=1450-(i-1)*215
             local owned=(self.profile.company.inventory or {})[id] or 0
             label(self,540,y,L.t("item."..id).." "..(self.provisions[id] or 0).."/"..owned,1.5)
             button(self,300,y-95,300,85,"-",function() self.provisions[id]=math.max(0,(self.provisions[id] or 0)-1);render(self) end)
@@ -806,7 +826,7 @@ render=function(self)
                     local targets=expedition.targets(e.enemy)
                     local valid=false for _,part in ipairs(targets) do if part==self.combat_part then valid=true end end
                     if not valid then self.combat_part=targets[1] end
-                    expedition_button(self,540,265,940,91,L.t("ui.target").." "..L.t("part."..self.combat_part),function()
+                    expedition_button(self,540,305,940,65,L.t("ui.target").." "..L.t("part."..self.combat_part),function()
                         for i,part in ipairs(targets) do if part==self.combat_part then self.combat_part=targets[i%#targets+1];break end end;render(self)
                     end)
                     local actions={} for _,id in ipairs(c.skills or {}) do actions[#actions+1]=id end
@@ -815,7 +835,7 @@ render=function(self)
                     if not e.combat_log and e.surprise then expedition_label(self,540,397,L.t("surprise."..e.surprise),2.5) end
                     for i,id in ipairs(actions) do
                         local skill=id
-                        expedition_button(self,i%2==1 and 286 or 794,185-math.floor((i-1)/2)*75,486,70,L.t("skill."..skill).." ("..expedition.stamina_cost(c,skill)..")"..(expedition.cooldown(e,skill)>0 and (" ["..expedition.cooldown(e,skill).."]") or ""),function()
+                        expedition_button(self,i%2==1 and 286 or 794,220-math.floor((i-1)/2)*80,486,72,L.t("skill."..skill).." ("..expedition.stamina_cost(c,skill)..")"..(expedition.cooldown(e,skill)>0 and (" ["..expedition.cooldown(e,skill).."]") or ""),function()
                             if self.animating then return end
                             self.animating=true
                             gui.animate(scene,gui.PROP_COLOR,vmath.vector4(1,.72,.60,1),
@@ -830,7 +850,7 @@ render=function(self)
                 for _,effect in ipairs(e.status_damage or {}) do
                     losses[#losses+1]=L.t("content."..effect.id).." -"..effect.hp.." HP"..(effect.mind>0 and (" / -"..effect.mind.." Mind") or "")
                 end
-                if #losses>0 then expedition_label(self,540,350,table.concat(losses," | "),2.0,960) end
+                if #losses>0 then expedition_label(self,540,440,table.concat(losses," | "),2.0,960) end
                 end
             else
                 expedition_label(self,540,1530,L.t(e.state=="victory" and "ui.expedition_success" or "ui.adventurer_lost"),3.5)
