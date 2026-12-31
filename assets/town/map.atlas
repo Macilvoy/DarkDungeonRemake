@@ -1,0 +1,4 @@
+images { image: "/assets/town/town_map.png" }
+margin: 0
+extrude_borders: 2
+inner_padding: 2

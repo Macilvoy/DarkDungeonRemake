@@ -3,5 +3,7 @@ fonts { name: "ui" font: "/assets/fonts/ui.font" }
 textures { name: "crypt" texture: "/assets/dungeon/crypt.atlas" }
 textures { name: "heroes" texture: "/assets/company/heroes.atlas" }
 textures { name: "refuge" texture: "/assets/company/refuge.atlas" }
+textures { name: "town_map" texture: "/assets/town/map.atlas" }
+textures { name: "town_interiors" texture: "/assets/town/interiors.atlas" }
 material: "/builtins/materials/gui.material"
 adjust_reference: ADJUST_REFERENCE_PARENT

@@ -15,3 +15,9 @@ Naming and browser keyboard confirmed working by user. Refuge GUI, persistent ac
 - Refuge shows the selected class sitting at a candlelit table or an empty chair when no character is available. Legible name, resources, health/mind bars, survival/combat stats and contextual treatment controls; existing expedition and mode actions preserved.
 - Class art also replaces placeholder boxes in roster, recruitment and recovery cards. Dynamic button labels fit their allocated width; all previous game/service logic retained.
 - Added a mock GUI regression covering initial swipe, short-swipe reset, naming cancel/confirm, class-art selection, hub/roster transitions and empty/unavailable state. All Lua suites pass locally; native Defold runtime/device layout still unverified. Town map, detailed characters/equipment and animation are future visual work.
+
+## 2026-12-31 — illustrated town prototype
+- Replaced the text-only building list with an original portrait town diorama, eleven labeled, independently tappable lots and eleven matching interior scenes. Building hit regions are aligned with the render's projected anchors.
+- Refuge includes visible Town and Company roster buttons, horizontal swipes, and the existing vertical gestures. Each building has an explicit return button to the page it was opened from (town, refuge or roster).
+- Existing recruitment, recovery, inventory, promotion and memorial service logic and save format are unchanged. Interior art is used on service headers, character cards and relevant shop/empty states.
+- Mock GUI regressions exercise every entrance, matching interior frame, return path, map bounds/non-overlap, Blacksmith purchase and resale, hub-to-treatment shortcut, and horizontal map navigation. All Lua regression suites pass. Native Defold build and device visual verification remain outstanding.

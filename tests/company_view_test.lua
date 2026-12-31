@@ -112,6 +112,51 @@ function M.run()
         assert(self.page=="roster" and current_frame("heroes","hero_rogue"))
         touch(540,250,540,250)
         assert(self.page=="hub" and current_frame("refuge","refuge_rogue"))
+        local town=require("systems.town_view")
+        local sites=town.hotspots()
+        assert(#sites==11)
+        local m=town.map
+        local unique={}
+        for i,site in ipairs(sites) do
+            assert(not unique[site.frame] and town.interior(site.name)==site.frame)
+            unique[site.frame]=true
+            assert(site.x-site.width/2>=m.x-m.width/2 and site.x+site.width/2<=m.x+m.width/2)
+            assert(site.y-site.height/2>=m.y-m.height/2 and site.y+site.height/2<=m.y+m.height/2+.001)
+            assert(math.abs(site.art_y-site.y)<=site.height/2 and math.abs(site.label_y-site.y)<=site.height/2)
+            for j=1,i-1 do
+                local other=sites[j]
+                assert(math.abs(other.x-site.x)>=(other.width+site.width)/2 or math.abs(other.y-site.y)>=(other.height+site.height)/2)
+            end
+        end
+        touch(166,1730,166,1730)
+        assert(self.page=="town" and current_frame("town_map","town_map"))
+        local inventory=require("services.inventory_service")
+        profile.company.gold=200
+        for i,site in ipairs(sites) do
+            local y=i%2==1 and site.art_y or site.label_y
+            touch(site.x,y,site.x,y)
+            assert(self.page=="building" and self.building==site.name and self.building_parent=="town")
+            assert(current_frame("town_interiors",site.frame))
+            if site.name=="Blacksmith" then
+                local count=inventory.count(profile,"ash_staff")
+                local gold=profile.company.gold
+                touch(280,730,280,730)
+                assert(inventory.count(profile,"ash_staff")==count+1 and profile.company.gold==gold-40)
+                local resale=math.floor(inventory.value("ash_staff",inventory.list(profile,"ash_staff")[1])/2)
+                touch(800,730,800,730)
+                assert(inventory.count(profile,"ash_staff")==count and profile.company.gold==gold-40+resale)
+            end
+            touch(540,68,540,68)
+            assert(self.page=="town" and current_frame("town_map","town_map"))
+        end
+        touch(540,68,540,68);assert(self.page=="hub")
+        touch(850,1000,250,1000);assert(self.page=="town")
+        touch(250,1000,850,1000);assert(self.page=="hub")
+        profile.company.roster[1].injuries={"bleeding"}
+        on_message(self,"open_refuge")
+        touch(540,423,540,423)
+        assert(self.page=="building" and self.building=="Sanitarium" and self.building_parent=="hub")
+        touch(540,68,540,68);assert(self.page=="hub")
         profile.company.roster[1].busy=true
         on_message(self,"open_refuge")
         assert(current_frame("refuge","refuge_empty"))
@@ -121,6 +166,6 @@ function M.run()
     save.save=old_save;save.load=old_load
     for _,key in ipairs(globals) do _G[key]=old[key] end
     assert(ok,err)
-    print("Company art, carousel, naming and refuge routing tests passed")
+    print("Company art, carousel, naming, town hotspots, shop actions and refuge routing tests passed")
 end
 return M

@@ -1,6 +1,7 @@
 local expedition=require("services.expedition_service")
 local dungeon_view=require("systems.dungeon_view")
 local company_view=require("systems.company_view")
+local town_view=require("systems.town_view")
 local inventory=require("services.inventory_service")
 local items=require("data.items")
 local L=require("systems.localization")
@@ -19,7 +20,6 @@ local definitions = {
     negative_quirks = require("data.quirks").definitions,
     afflictions = require("data.afflictions").definitions
 }
-local buildings = {"Sanitarium","Tavern","Chapel","Blacksmith","Guild","Graveyard","Stagecoach","Nomad Wagon","Market","Town Hall","Inn"}
 local modes = {"ui.solo","ui.random_party","ui.invited_party"}
 local render
 local function shop_items(self,shop)
@@ -88,9 +88,17 @@ local function image(self,atlas,frame,x,y,w,h,tint)
     gui.set_size(n,vmath.vector3(w,h,0))
     return n
 end
-local function portrait(self,c,x,y,w,h)
+local function building_art(self,building,x,y,w,h,tint)
+    local frame=town_view.interior(building)
+    if frame then return image(self,"town_interiors",frame,x,y,w,h,tint) end
+end
+local function portrait(self,c,x,y,w,h,building)
     box(self,x,y,w+6,h+6,vmath.vector4(.28,.23,.17,1))
-    image(self,"heroes","selector_alcove",x,y,w,h,vmath.vector4(.60,.58,.54,1))
+    if building and town_view.interior(building) then
+        building_art(self,building,x,y,w,h,vmath.vector4(.60,.57,.54,1))
+    else
+        image(self,"heroes","selector_alcove",x,y,w,h,vmath.vector4(.60,.58,.54,1))
+    end
     local frame=company_view.hero(c)
     if frame then
         local width=math.min(w,h*company_view.hero_width/company_view.hero_height)
@@ -177,7 +185,7 @@ local function character(self,c,show_conditions)
     if c.recovery then fitted_label(self,540,1620,L.building(c.recovery.building)..L.t("ui.recovering"),2.2,960) end
     fitted_label(self,540,1390,L.t("ui.stress")..c.survival.stress..L.t("ui.hunger")..c.survival.hunger,2.4,960)
     fitted_label(self,540,1320,L.t("ui.atk")..s.attack..L.t("ui.def")..s.defense..L.t("ui.spd")..s.speed,2.4,960)
-    portrait(self,c,540,950,960,650)
+    portrait(self,c,540,950,960,650,self.page=="building" and self.building or nil)
     if show_conditions ~= false then conditions(self,c,570) end
     self.slide_first=first
 end
@@ -195,9 +203,14 @@ render=function(self)
     self.nodes={};self.buttons={};self.slide_first=nil;self.slide_last=nil;self.slide_group=nil
     box(self,540,960,1080,1920,vmath.vector4(.055,.05,.045,1))
     local title=({hub=L.t("ui.company_refuge"),town=L.t("ui.town"),roster=L.t("ui.company_roster"),building=L.building(self.building or ""),settings=L.t("ui.settings"),hero=L.t("ui.hero_details"),dungeon=L.t("ui.choose_expedition"),expedition=L.t("ui.expedition")})[self.page]
+    if self.page=="building" then
+        building_art(self,self.building,540,1790,1080,260,vmath.vector4(.82,.80,.77,1))
+        box(self,540,1790,1080,260,vmath.vector4(.035,.025,.018,.54))
+        box(self,540,1660,1080,4,vmath.vector4(.29,.24,.17,1))
+    end
     if self.page~="expedition" then
         fitted_label(self,540,1820,title or "",3.3,self.page=="hub" and 750 or 960)
-        if self.page~="settings" then fitted_label(self,540,1730,tostring(self.profile.company.gold)..L.t("ui.gold"),2.4,960) end
+        if self.page~="settings" then fitted_label(self,540,1730,tostring(self.profile.company.gold)..L.t("ui.gold"),2.4,self.page=="hub" and 370 or 960) end
     end
     if self.page=="hub" then
         local gear=box(self,980,1820,110,110,panel)
@@ -209,6 +222,8 @@ render=function(self)
         box(self,980,1820,46,46,ink)
         box(self,980,1820,22,22,panel)
         self.buttons[#self.buttons+1]={node=gear,fn=function() page(self,"settings") end}
+        button(self,166,1730,244,64,L.t("ui.town"),function() page(self,"town") end)
+        button(self,914,1730,244,64,L.t("ui.company_roster"),function() page(self,"roster") end)
         local c=selected(self)
         local st=c and stats.calculate(c)
         if c then
@@ -252,11 +267,17 @@ render=function(self)
             end)
         end
     elseif self.page=="town" then
-        for i,name in ipairs(buildings) do
-            local target=name
-            local x=(i%2==1) and 280 or 800
-            local y=1510-math.floor((i-1)/2)*205
-            button(self,x,y,470,165,L.building(target),function() self.building=target;page(self,"building") end)
+        local m=town_view.map
+        box(self,m.x,m.y,m.width+6,m.height+6,vmath.vector4(.32,.25,.16,1))
+        image(self,"town_map","town_map",m.x,m.y,m.width,m.height)
+        for _,site in ipairs(town_view.hotspots()) do
+            local target=site.name
+            -- One large hit area covers the lot and its readable name plaque.
+            local hit=box(self,site.x,site.y,site.width,site.height,vmath.vector4(1,1,1,0))
+            box(self,site.x,site.label_y,town_view.label_width,town_view.label_height,vmath.vector4(.37,.29,.18,.97))
+            box(self,site.x,site.label_y,town_view.label_width-4,town_view.label_height-4,vmath.vector4(.075,.059,.040,.96))
+            fitted_label(self,site.x,site.label_y,L.building(target),2.65,town_view.label_width-22)
+            self.buttons[#self.buttons+1]={node=hit,fn=function() self.building=target;page(self,"building") end}
         end
     elseif self.page=="roster" then
         local roster=living_roster(self)
@@ -406,6 +427,9 @@ render=function(self)
                     self.notice=ok and L.t("ui.adventurer_recruited") or L.t(err)
                     render(self)
                 end)
+            else
+                building_art(self,self.building,540,1110,960,540)
+                fitted_label(self,540,775,L.t("ui.no_recruit_candidates"),2.4,960)
             end
         elseif recovery_rules[self.building] then
             local roster=recovery_candidates(self)
@@ -416,7 +440,7 @@ render=function(self)
             if c then
                 self.slide_first=#self.nodes+1
                 label(self,540,1550,c.name.." | "..L.content(classes.definitions[c.class].name),1.6)
-                portrait(self,c,540,1130,960,580)
+                portrait(self,c,540,1130,960,580,self.building)
                 local eligible=true
                 if building=="Sanitarium" then
                     local y=790
@@ -484,7 +508,10 @@ render=function(self)
                         render(self)
                     end)
                 else label(self,540,245,L.t("ui.unavailable")) end
-            else label(self,540,950,L.t("ui.no_adventurers_need_this_service"),1.4) end
+            else
+                building_art(self,self.building,540,1110,960,540)
+                fitted_label(self,540,775,L.t("ui.no_adventurers_need_this_service"),2.4,960)
+            end
         elseif self.building=="Blacksmith" or self.building=="Market" or self.building=="Nomad Wagon" then
             local shop=self.building
             local ids=shop_items(self,shop)
@@ -501,9 +528,10 @@ render=function(self)
                 render(self)
             end
             self.slide_first=#self.nodes+1
-            label(self,540,1510,L.t("item."..id),2)
-            label(self,540,1410,self.shop_index.."/"..#ids,1.2)
-            box(self,540,1120,850,420,panel)
+            fitted_label(self,540,1510,L.t("item."..id),3.1,960)
+            fitted_label(self,540,1410,self.shop_index.."/"..#ids,2.0,960)
+            building_art(self,shop,540,1120,960,500,vmath.vector4(.78,.76,.72,1))
+            box(self,540,1120,830,330,vmath.vector4(.045,.036,.027,.63))
             local y=1230
             local keys={}
             for k in pairs(modifiers or {}) do keys[#keys+1]=k end
@@ -552,7 +580,10 @@ render=function(self)
             local fallen=self.profile.company.memorial or {}
             local pages=math.max(1,math.ceil(#fallen/6))
             self.memorial_page=math.max(1,math.min(self.memorial_page or 1,pages))
-            if #fallen==0 then label(self,540,950,L.t("ui.no_fallen"),1.5) end
+            if #fallen==0 then
+                building_art(self,self.building,540,1110,960,540)
+                fitted_label(self,540,775,L.t("ui.no_fallen"),2.5,960)
+            end
             for i=1,6 do
                 local c=fallen[#fallen-(self.memorial_page-1)*6-i+1]
                 if c then
@@ -565,6 +596,7 @@ render=function(self)
             end
             if pages>1 then button(self,540,200,850,90,self.memorial_page.."/"..pages,function() self.memorial_page=self.memorial_page%pages+1;render(self) end) end
         elseif self.building=="Town Hall" then
+            building_art(self,self.building,540,405,880,300)
             local rank=company.rank(self.profile)
             local next_rank=rules.ranks[(self.profile.company.rank_index or 1)+1]
             label(self,540,1430,L.t("ui.company_rank")..rank.id,2.2)
@@ -742,7 +774,12 @@ render=function(self)
             end
         end
     end
-    if self.page~="hub" and self.page~="expedition" then label(self,540,45,L.t("ui.swipe_up_to_return"),1.1) end
+    if self.page=="town" then
+        button(self,540,68,940,92,L.t("ui.return_refuge"),function() page(self,"hub") end)
+    elseif self.page=="building" then
+        local parent=self.building_parent or "town"
+        button(self,540,68,940,92,L.t(parent=="hub" and "ui.return_refuge" or (parent=="roster" and "ui.return_roster" or "ui.return_town")),function() page(self,parent) end)
+    elseif self.page~="hub" and self.page~="expedition" then label(self,540,45,L.t("ui.swipe_up_to_return"),1.1) end
     if self.notice~="" then
         if self.page=="expedition" then
             box(self,540,335,980,52,vmath.vector4(.08,.045,.025,.96))
@@ -750,6 +787,9 @@ render=function(self)
         elseif self.page=="hub" then
             box(self,540,580,960,70,vmath.vector4(.065,.04,.025,.95))
             fitted_label(self,540,580,self.notice,2.3,920)
+        elseif self.page=="building" then
+            box(self,540,340,960,62,vmath.vector4(.045,.035,.026,.92))
+            fitted_label(self,540,340,self.notice,2.3,920)
         else label(self,540,340,self.notice,1.2) end
     end
     if self.slide_first and self.slide_last then
@@ -856,6 +896,13 @@ function on_input(self,id,a)
             elseif self.page=="roster" and dy<0 and living_roster(self)[self.index] then self.hero_tab=1;self.condition_page=1;self.hero_slot=nil;self.hero_item=1;page(self,"hero")
             elseif dy>0 and self.page=="hero" and self.hero_slot then self.hero_slot=nil;render(self)
             elseif dy>0 and self.page~="expedition" then page(self,self.page=="hero" and "roster" or (self.page=="building" and (self.building_parent or "town") or "hub")) end
+            return true
+        end
+        if direction and self.page=="hub" then
+            page(self,direction==1 and "town" or "roster")
+            return true
+        elseif direction==-1 and self.page=="town" then
+            page(self,"hub")
             return true
         end
         if direction and self.page=="building" and (self.building=="Blacksmith" or self.building=="Market" or self.building=="Nomad Wagon") then

@@ -1,0 +1,14 @@
+images { image: "/assets/town/chapel.png" }
+images { image: "/assets/town/town_hall.png" }
+images { image: "/assets/town/sanitarium.png" }
+images { image: "/assets/town/guild.png" }
+images { image: "/assets/town/market.png" }
+images { image: "/assets/town/blacksmith.png" }
+images { image: "/assets/town/tavern.png" }
+images { image: "/assets/town/inn.png" }
+images { image: "/assets/town/nomad_wagon.png" }
+images { image: "/assets/town/graveyard.png" }
+images { image: "/assets/town/stagecoach.png" }
+margin: 0
+extrude_borders: 2
+inner_padding: 2
