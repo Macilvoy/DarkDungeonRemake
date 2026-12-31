@@ -298,7 +298,18 @@ function M.run()
   allowed,why=expedition.action_status(gh,gate.expedition,"slash")
   assert(not allowed and why=="error.missing_arms")
   assert(not expedition.attack(gate,"torso","slash") and gate.expedition.enemy.turn==0)
+  gate.expedition.supplies={bandage=1}
+  assert(not expedition.action_status(gh,gate.expedition,"supply:bandage"))
+  assert(not expedition.action_status(gh,gate.expedition,"guard"))
   gh.body_parts.right_arm.missing=false
+  gh.skills={"slash","cleave","shield_bash","evade"}
+  assert(not expedition.action_status(gh,gate.expedition,"cleave"))
+  assert(not expedition.action_status(gh,gate.expedition,"shield_bash"))
+  assert(expedition.action_status(gh,gate.expedition,"supply:bandage"))
+  gh.body_parts.left_leg.missing=true;gh.body_parts.right_leg.missing=true
+  assert(not expedition.action_status(gh,gate.expedition,"evade"))
+  gh.body_parts.left_leg.missing=false;gh.body_parts.right_leg.missing=false
+  assert(expedition.action_status(gh,gate.expedition,"evade"))
   gh.skills={"slash","arcane_bolt"};gh.survival.mind=2
   allowed,why=expedition.action_status(gh,gate.expedition,"arcane_bolt")
   assert(not allowed and why=="error.not_enough_mind")
