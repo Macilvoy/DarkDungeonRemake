@@ -51,6 +51,11 @@ function M.scene(e,progress)
             end
         end
     end
+    -- A short or exhausted path must not imply traversable geometry beyond its last tile.
+    if data.terminal=="dark" and #visible<M.depth(light) then
+        local last=visible[#visible]
+        data.end_z=math.min(data.end_z,((last and last.distance or 0)+1)*M.tile_length)
+    end
     data.end_z=math.max(.35,data.end_z-data.step*(data.terminal=="dark" and 1 or 0))
     if e.state=="combat" then
         data.objects={};data.step=0;data.end_z=13;data.terminal="dark"
