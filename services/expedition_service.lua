@@ -39,7 +39,7 @@ function M.offers(p)
   return true
  end)
 end
-function M.start(p,id,offer_id)
+function M.start(p,id,offer_id,provisions)
  return change(p,function(d)
   if d.expedition then return false,"error.expedition_active" end
   local offer=(d.company.dungeon_offers or {})[offer_id]
@@ -49,6 +49,12 @@ function M.start(p,id,offer_id)
    if c.id==id and c.alive and not c.busy and not c.recovery then
     c.busy=true
     d.expedition={character_id=id,room=0,state="explore",gold=0,loot=0,xp=0}
+    d.expedition.supplies={}
+    for _,item in ipairs({"ration","bandage","antidote","healing_salve"}) do
+     local count=math.max(0,math.floor(tonumber((provisions or {})[item]) or 0))
+     if count>((d.company.inventory or {})[item] or 0) then return false,"error.not_enough_supplies" end
+     if count>0 then d.company.inventory[item]=d.company.inventory[item]-count;d.expedition.supplies[item]=count end
+    end
     local rng=random.new(d.rng_state)
     d.expedition.biome=offer.biome
     d.expedition.objective=offer.objective or "find_exit"
@@ -71,6 +77,7 @@ local function finish(d,c,won)
   if e.objective=="recover_relics" then e.gold=e.gold+30;e.xp=e.xp+30 end
   d.company.gold=d.company.gold+e.gold+20
   d.company.inventory=d.company.inventory or {}
+  for id,count in pairs(e.supplies or {}) do d.company.inventory[id]=(d.company.inventory[id] or 0)+count end
   d.company.inventory.ancient_coin=(d.company.inventory.ancient_coin or 0)+e.loot
   c.experience=c.experience+e.xp+40
   d.statistics.expeditions_completed=(d.statistics.expeditions_completed or 0)+1
@@ -103,6 +110,7 @@ local function breakdown(c,rng)
 end
 local function tick(d,c,rng)
  local damage=0
+ if c.survival.hunger>=100 then damage=damage+2 end
  if has(c,"injuries","bleeding") then damage=damage+1 end
  if has(c,"injuries","poisoned") then damage=damage+1;c.survival.mind=math.max(0,c.survival.mind-1) end
  if has(c,"injuries","bleeding") and rng.chance(.02) then add_condition(c,"injuries","infection") end
@@ -110,7 +118,7 @@ local function tick(d,c,rng)
  breakdown(c,rng)
  if c.survival.health==0 then
   finish(d,c,false)
-  d.company.memorial[#d.company.memorial].cause=has(c,"injuries","bleeding") and "bleeding" or "poisoned"
+  d.company.memorial[#d.company.memorial].cause=has(c,"injuries","bleeding") and "bleeding" or has(c,"injuries","poisoned") and "poisoned" or "starvation"
   return false
  end
  return true
@@ -166,6 +174,25 @@ local function penalties(enemy)
   elseif part=="head" then power=power+.15*severity end
  end
  return math.min(.85,power),math.min(.6,dodge)
+end
+function M.use_supply(p,id)
+ return change(p,function(d)
+  local e=d.expedition;local c=M.character(d)
+  if not e or not c or e.state~="explore" then return false,"error.action_unavailable" end
+  if not e.supplies or (e.supplies[id] or 0)<1 then return false,"error.not_enough_supplies" end
+  local function remove(condition)
+   for i,v in ipairs(c.injuries or {}) do if v==condition then table.remove(c.injuries,i);return true end end
+   return false
+  end
+  if id=="ration" and c.survival.hunger>0 then c.survival.hunger=math.max(0,c.survival.hunger-35)
+  elseif id=="bandage" and remove("bleeding") then
+  elseif id=="antidote" and remove("poisoned") then
+  elseif id=="healing_salve" and c.survival.health<stats.calculate(c).max_health then
+   c.survival.health=math.min(stats.calculate(c).max_health,c.survival.health+12)
+  else return false,"error.supply_not_needed" end
+  e.supplies[id]=e.supplies[id]-1
+  return true
+ end)
 end
 function M.advance(p)
  return change(p,function(d)
