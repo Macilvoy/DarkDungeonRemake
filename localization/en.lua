@@ -415,4 +415,9 @@ return {
     ["event_result.curse_reward"]="The relic yields rare equipment.",
     ["event_result.cursed"]="A curse grips your mind.",
     ["death.locked_door"]="Fatal injury forcing a door",
+    ["error.skill_cooldown"]="This skill is recovering.",
+    ["intent.hex"]="Hex — mind and stress attack",
+    ["intent.frenzy"]="Frenzy — heavy attack",
+    ["intent.spores"]="Spores — poison attack",
+    ["intent.regrow"]="Regrowth — restores health",
 }
