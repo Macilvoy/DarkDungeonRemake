@@ -691,9 +691,10 @@ function M.attack(p,part,skill)
     local power=ability.magic and s.magic_attack or s.attack
     damage=math.max(1,math.floor(power*ability.power*scale*(part=="head" and 1.6 or 1)*.55))
     if not ability.magic then damage=math.max(1,damage-(enemy_def.armor or 0)) end
+    damage=math.max(1,math.floor(damage*enemies.resistance(e.enemy.id,ability.magic and "magic" or "physical")))
     if rng.chance(s.critical_chance/100) then damage=math.floor(damage*1.5) end
-    if ability.poison then e.enemy.poison=3;e.enemy.poison_damage=math.ceil(ability.poison*scale) end
-    stunned=ability.stun and rng.chance(ability.stun) or false
+    if ability.poison and rng.chance(1-enemies.resistance(e.enemy.id,"poison")) then e.enemy.poison=3;e.enemy.poison_damage=math.ceil(ability.poison*scale) end
+    stunned=ability.stun and rng.chance(ability.stun*(1-enemies.resistance(e.enemy.id,"stun"))) or false
     body[part]=math.max(0,body[part]-damage)
     if body[part]==0 and (part=="torso" or part=="head" and enemies.anatomy(e.enemy.id).head_fatal) then damage=math.max(damage,e.enemy.health) end
    end
