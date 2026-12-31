@@ -38,10 +38,6 @@ function M.options(c,building)
     if building=="Inn" then
         local target=progression.preview(c)
         if target>c.level then result[#result+1]={id="experience",category="experience",price=rule.price,duration=rule.duration,target_level=target} end
-        local s=stats.calculate(c)
-        if c.survival.health<s.max_health or c.survival.mind<s.max_mind or c.survival.hunger>0 then
-            result[#result+1]={id="rest",category="rest",price=rule.price,duration=rule.duration}
-        end
     end
     return result
 end
