@@ -140,7 +140,7 @@ local function breakdown(c,rng)
 end
 local function tick(d,c,rng)
  local damage=0
- if c.survival.hunger>=100 then damage=damage+2 end
+ if c.survival.hunger>=100 then damage=damage+math.max(2,math.ceil(stats.calculate(c).max_health*.05)) end
  if has(c,"injuries","bleeding") then damage=damage+1 end
  if has(c,"injuries","poisoned") then damage=damage+1;c.survival.mind=math.max(0,c.survival.mind-1) end
  if has(c,"injuries","bleeding") and rng.chance(.02) then add_condition(c,"injuries","infection") end
