@@ -17,7 +17,7 @@ function M.load(e)
 end
 local function drop(e,rng,boss)
  local t=loot_tables[e.biome or "crypt"]
- local roll=math.max(1,rng.integer(1,100)-math.floor((100-(e.torch or 100))*.15))
+ local roll=math.max(1,rng.integer(1,100)-({0,5,15,25,40})[(e.torch or 100)==0 and 5 or 4-math.floor(((e.torch or 100)-1)/25)])
  local id=(boss or roll<=5+((e.layout or {}).rank or 1)) and t.rare or roll<=35 and t.valuable or t.common
  if M.load(e)>=M.capacity then e.loot_notice="full";e.pending_loot=id;return end
  e.cargo=e.cargo or {};e.cargo[id]=(e.cargo[id] or 0)+1;e.loot_notice=id
@@ -136,7 +136,9 @@ end
 local function breakdown(c,rng)
  if c.survival.mind==0 and not c.mind_broken then c.mind_broken=true;c.survival.stress=100 end
  if c.survival.mind>0 then c.mind_broken=nil end
- if c.survival.stress>=100 then
+ local max_mind=stats.calculate(c).max_mind
+ local unstable=c.survival.mind>0 and c.survival.mind<=max_mind*.25
+ if c.survival.stress>=100 or (unstable and rng.chance(.04)) then
   local pool={}
   for _,id in ipairs({"paranoia","hopelessness","irrationality","masochism"}) do
    if not has(c,"afflictions",id) then pool[#pool+1]=id end
@@ -458,6 +460,11 @@ function M.attack(p,part,skill)
    skill="catch_breath";ability=abilities.catch_breath;cost=0
   end
   c.survival.mind=math.max(0,c.survival.mind-cost)
+  if skill~="catch_breath" and c.survival.mind==0 and rng.chance(.25) then
+   e.stamina=math.min(initial.max_stamina,e.stamina+stamina_cost)
+   skill="catch_breath";ability=abilities.catch_breath
+   e.refused_action=true
+  else e.refused_action=nil end
   local s=stats.calculate(c)
   local level=(c.skill_levels or {})[skill] or 1
   local scale=1+(level-1)*.25
