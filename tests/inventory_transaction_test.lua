@@ -24,6 +24,20 @@ function M.run()
   assert(inventory.sell(p,"iron_sword","Blacksmith",second))
   assert(p.company.gold==gold+math.floor(value/2))
   assert(inventory.count(p,"iron_sword")==1)
+  local day=86400*100
+  assert(inventory.stock(p,"ration",day)==8)
+  for i=1,8 do assert(inventory.buy(p,"ration","Market",day)) end
+  assert(inventory.stock(p,"ration",day)==0)
+  local before=p.company.gold
+  assert(not inventory.buy(p,"ration","Market",day))
+  assert(p.company.gold==before and inventory.count(p,"ration")==8)
+  assert(inventory.sell(p,"ration","Market"))
+  assert(inventory.stock(p,"ration",day)==0)
+  assert(inventory.stock(p,"ration",day+86400)==8)
+  assert(inventory.stock(p,"ration",day-86400)==0)
+  save.save=function() return false end
+  assert(not inventory.buy(p,"ration","Market",day+86400))
+  assert(inventory.stock(p,"ration",day)==0)
   gold=p.company.gold
   save.save=function() return false end
   assert(not inventory.buy(p,"iron_sword","Blacksmith"))
