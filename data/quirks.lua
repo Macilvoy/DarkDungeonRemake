@@ -1,5 +1,7 @@
 local M = {}
 
+M.positive_definitions = { resolute={name="Resolute",modifiers={stress_gain_multiplier=.85,fear_resistance=5}} }
+
 M.definitions = {
 	claustrophobic = {
 		name = "Claustrophobic",
