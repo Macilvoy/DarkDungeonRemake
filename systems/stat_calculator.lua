@@ -71,10 +71,12 @@ local function collect_modifiers(character)
     end
     for slot,id in pairs(character.equipment or {}) do
         if items[id] then
-            collect(items[id].modifiers)
+            local instance=(character.equipment_instances or {})[slot]
+            local modifiers=instance and instance.modifiers or items[id].modifiers
+            collect(modifiers)
             local level=(character.equipment_upgrades or {})[slot] or 0
             local bonus={}
-            for k,v in pairs(items[id].modifiers or {}) do if v>0 then bonus[k]=v*level*0.25 end end
+            for k,v in pairs(modifiers or {}) do if v>0 then bonus[k]=v*level*0.25 end end
             collect(bonus)
         end
     end
