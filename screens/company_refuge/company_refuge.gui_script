@@ -1,3 +1,4 @@
+local expedition=require("services.expedition_service")
 local inventory=require("services.inventory_service")
 local items=require("data.items")
 local L=require("systems.localization")
@@ -128,7 +129,7 @@ render=function(self)
     self.timer_label=nil;self.timer_id=nil
     self.nodes={};self.buttons={};self.slide_first=nil;self.slide_last=nil;self.slide_group=nil
     box(self,540,960,1080,1920,vmath.vector4(.055,.05,.045,1))
-    local title=({hub=L.t("ui.company_refuge"),town=L.t("ui.town"),roster=L.t("ui.company_roster"),building=L.building(self.building or ""),settings=L.t("ui.settings"),dungeon=L.t("ui.choose_expedition")})[self.page]
+    local title=({hub=L.t("ui.company_refuge"),town=L.t("ui.town"),roster=L.t("ui.company_roster"),building=L.building(self.building or ""),settings=L.t("ui.settings"),dungeon=L.t("ui.choose_expedition"),expedition=L.t("ui.expedition")})[self.page]
     label(self,540,1820,title or "",2.1)
     if self.page~="settings" then label(self,540,1730,L.t("ui.gold")..self.profile.company.gold) end
     if self.page=="hub" then
@@ -377,9 +378,55 @@ render=function(self)
             label(self,540,1000,L.t("ui.services_not_implemented_yet"))
         end
     elseif self.page=="dungeon" then
-        label(self,540,1000,L.t("ui.dungeon_selection_not_implemented_yet"))
+        label(self,540,1300,L.t("ui.forgotten_crypt"),2)
+        label(self,540,1150,L.t("ui.find_exit"),1.5)
+        button(self,540,245,900,100,L.t("ui.enter_dungeon"),function()
+            local c=selected(self)
+            if not c then return end
+            local ok,err=expedition.start(self.profile,c.id)
+            if ok then page(self,"expedition") else self.notice=L.t(err);render(self) end
+        end)
+    elseif self.page=="expedition" then
+        local e=self.profile.expedition
+        local c=expedition.character(self.profile)
+        if e and c then
+            local function act(ok,err)
+                if not ok then self.notice=L.t(err) end
+                render(self)
+            end
+            if e.state=="explore" or e.state=="combat" then
+                label(self,540,1620,c.name.." | "..L.t("ui.hp")..c.survival.health,1.5)
+                box(self,540,1000,980,1050,vmath.vector4(.08,.07,.06,1))
+                for i=1,5 do
+                    local w=950-i*150
+                    local h=1000-i*160
+                    box(self,540,1000,w,h,vmath.vector4(.10-i*.012,.085-i*.01,.07-i*.008,1))
+                end
+                label(self,540,440,L.t("ui.room").." "..e.room,1.3)
+                if e.state=="explore" then
+                    button(self,540,1000,600,180,L.t("ui.advance"),function() act(expedition.advance(self.profile)) end)
+                else
+                    box(self,540,1130,260,360,panel)
+                    label(self,540,1130,L.t("ui.crypt_guardian"),1.4)
+                    label(self,540,900,L.t("ui.hp")..e.enemy.health,1.4)
+                    button(self,540,245,900,90,L.t("ui.attack_head"),function() act(expedition.attack(self.profile,"head")) end)
+                    button(self,540,145,900,90,L.t("ui.attack_torso"),function() act(expedition.attack(self.profile,"torso")) end)
+                end
+            else
+                label(self,540,1300,L.t(e.state=="victory" and "ui.expedition_success" or "ui.adventurer_lost"),2)
+                if e.state=="victory" then
+                    label(self,540,1120,L.t("ui.gold").." "..(e.gold+20),1.6)
+                    label(self,540,1020,L.t("ui.unrealized_xp")..(e.xp+40),1.6)
+                    label(self,540,920,L.t("item.ancient_coin").." x"..e.loot,1.6)
+                end
+                button(self,540,245,900,100,L.t("ui.return_refuge"),function()
+                    local ok,err=expedition.close(self.profile)
+                    if ok then page(self,"hub") else act(ok,err) end
+                end)
+            end
+        end
     end
-    if self.page~="hub" then label(self,540,45,L.t("ui.swipe_up_to_return"),1.1) end
+    if self.page~="hub" and self.page~="expedition" then label(self,540,45,L.t("ui.swipe_up_to_return"),1.1) end
     if self.notice~="" then label(self,540,340,self.notice,1.2) end
     if self.slide_first and self.slide_last then
         local group=gui.new_box_node(vmath.vector3(),vmath.vector3(1,1,0))
@@ -437,7 +484,7 @@ function on_message(self,id)
         if not save.save(self.profile) then c.gold=old;c.dev_gold_granted=nil end
     end
     recovery.complete(self.profile,os.time())
-    self.page="hub"
+    self.page=self.profile.expedition and "expedition" or "hub"
     render(self)
     msg.post(".","acquire_input_focus")
 end
@@ -468,7 +515,7 @@ function on_input(self,id,a)
         end
         return true
     end
-    if id==hash("name_cancel") and a.pressed and self.page~="hub" then
+    if id==hash("name_cancel") and a.pressed and self.page~="hub" and self.page~="expedition" then
         page(self,self.page=="building" and (self.building_parent or "town") or "hub")
         return true
     end
@@ -480,7 +527,7 @@ function on_input(self,id,a)
         if math.abs(dy)>=carousel.threshold and math.abs(dy)>math.abs(dx) then
             if self.slide_group then carousel.move(self.slide_group,vmath.vector3(),0) end
             if self.page=="hub" then page(self,dy>0 and "roster" or "town")
-            elseif dy>0 then page(self,self.page=="building" and (self.building_parent or "town") or "hub") end
+            elseif dy>0 and self.page~="expedition" then page(self,self.page=="building" and (self.building_parent or "town") or "hub") end
             return true
         end
         if direction and self.page=="building" and (self.building=="Blacksmith" or self.building=="Market" or self.building=="Nomad Wagon") then
