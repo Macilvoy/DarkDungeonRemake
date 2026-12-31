@@ -8,5 +8,7 @@ return {
  warding_ring={shop="Nomad Wagon",slot="trinket",price=50,modifiers={fear_resistance=10}},
  bandage={shop="Market",price=10},
  ration={shop="Market",price=8},
+ antidote={shop="Market",price=15},
+ healing_salve={shop="Market",price=20},
  ancient_coin={shop="Market",price=20,loot=true}
 }
