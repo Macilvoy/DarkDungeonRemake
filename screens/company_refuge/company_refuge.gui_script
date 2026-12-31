@@ -631,7 +631,7 @@ render=function(self)
                     label(self,540,1120,L.t("ui.gold").." "..(e.gold+20),1.6)
                     label(self,540,1020,L.t("ui.unrealized_xp")..(e.xp+40),1.6)
                     local ids={} for id,count in pairs(e.cargo or {}) do if count>0 then ids[#ids+1]=id end end;table.sort(ids)
-                    if e.loot>0 then label(self,540,920,L.t("item.ancient_coin").." x"..e.loot,1.3) end
+                    if (e.loot or 0)>0 then label(self,540,920,L.t("item.ancient_coin").." x"..e.loot,1.3) end
                     for i,id in ipairs(ids) do label(self,540,870-i*65,L.t("item."..id).." x"..e.cargo[id],1.3) end
                 end
                 button(self,540,245,900,100,L.t("ui.return_refuge"),function()
