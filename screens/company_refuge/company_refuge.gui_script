@@ -512,7 +512,7 @@ render=function(self)
                 local started,reason=expedition.start(self.profile,c.id,id)
                 if started then page(self,"expedition") else self.notice=L.t(reason);render(self) end
             end)
-            label(self,540,y-85,L.t("ui.find_exit").." | "..(6*(2+offer.rank)+1).." "..L.t("ui.tiles"),1.2)
+            label(self,540,y-85,L.t("objective."..(offer.objective or "find_exit")).." | "..(6*(2+offer.rank)+1+(offer.objective=="defeat_boss" and 1 or 0)).." "..L.t("ui.tiles"),1.2)
             label(self,540,y-135,L.t("biome_desc."..offer.biome),1.1)
         end
     elseif self.page=="expedition" then
@@ -531,11 +531,13 @@ render=function(self)
                     local h=1000-i*160
                     box(self,540,1000,w,h,vmath.vector4(.10-i*.012,.085-i*.01,.07-i*.008,1))
                 end
+                if e.objective=="recover_relics" then label(self,540,1550,L.t("ui.relics").." "..(e.relics or 0).."/2",1.2) end
+                if e.objective=="defeat_boss" then label(self,540,1550,L.t(e.boss_defeated and "ui.boss_defeated" or "objective.defeat_boss"),1.2) end
                 label(self,540,440,L.t("ui.room").." "..e.room,1.3)
                 if e.combat_log then label(self,540,390,L.t("ui.damage_dealt").." "..e.combat_log.damage.." | "..L.t("ui.damage_received").." "..e.combat_log.received,1.1) end
                 if e.event_result then label(self,540,520,L.t("event_result."..e.event_result),1.2) end
                 if e.state=="event" then
-                    local options={junction={"left","right"},chest={"open","leave"},trap={"disarm","avoid"},shrine={"pray","leave"}}
+                    local options={relic={"recover"},junction={"left","right"},chest={"open","leave"},trap={"disarm","avoid"},shrine={"pray","leave"}}
                     label(self,540,1100,L.t(e.event=="trap" and "hazard."..(e.biome or "crypt") or "event."..e.event),1.7)
                     for i,choice in ipairs(options[e.event] or {}) do
                         local id=choice
