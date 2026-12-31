@@ -658,8 +658,42 @@ render=function(self)
             end
             if e.state=="explore" or e.state=="combat" or e.state=="event" then
                 local st=stats.calculate(c)
-                expedition_label(self,540,1850,L.t("biome."..(e.biome or "crypt")),3.3)
-                expedition_label(self,540,1785,c.name,2.8)
+                expedition_label(self,350,1850,L.t("biome."..(e.biome or "crypt")),3.0,650)
+                expedition_label(self,870,1850,(e.gold or 0)..L.t("ui.gold"),2.5,300)
+                expedition_label(self,245,1785,c.name,2.5,430)
+                local conditions={}
+                for _,category in ipairs({"injuries","afflictions","negative_quirks","positive_quirks"}) do
+                    for _,id in ipairs(c[category] or {}) do conditions[#conditions+1]=id end
+                end
+                if c.survival.hunger>=20 then conditions[#conditions+1]="hunger" end
+                for _,part in ipairs({"left_arm","right_arm","left_leg","right_leg"}) do
+                    if (c.body_parts or {})[part] and c.body_parts[part].missing then conditions[#conditions+1]="missing_"..part end
+                end
+                local urgent={}
+                for _,id in ipairs(conditions) do
+                    if id=="bleeding" or id=="poisoned" or id=="infection" or id=="hunger" then urgent[#urgent+1]=L.t("content."..id) end
+                end
+                local status=#urgent>0 and table.concat(urgent," / ") or L.t("ui.status_effects")
+                expedition_button(self,785,1785,500,62,status.." ("..#conditions..")",function()
+                    self.status_open=not self.status_open;self.status_page=1;render(self)
+                end)
+                if self.status_open then
+                    local pages=math.max(1,math.ceil(#conditions/5))
+                    self.status_page=math.max(1,math.min(pages,self.status_page or 1))
+                    box(self,540,1040,1000,980,vmath.vector4(.065,.045,.035,1))
+                    expedition_label(self,540,1460,L.t("ui.status_effects"),3)
+                    for i=1,5 do
+                        local id=conditions[(self.status_page-1)*5+i]
+                        if id then
+                            local y=1350-(i-1)*140
+                            expedition_label(self,540,y,L.t("content."..id),2.7,920)
+                            expedition_label(self,540,y-55,L.t("condition_desc."..id),2.1,920)
+                        end
+                    end
+                    expedition_button(self,250,650,250,80,"<",function() self.status_page=math.max(1,self.status_page-1);render(self) end)
+                    expedition_button(self,830,650,250,80,">",function() self.status_page=math.min(pages,self.status_page+1);render(self) end)
+                    expedition_button(self,540,500,940,90,L.t("ui.close_status"),function() self.status_open=false;render(self) end)
+                end
                 expedition_label(self,285,1718,L.t("ui.hp")..c.survival.health.."/"..st.max_health,2.5,460)
                 expedition_label(self,795,1718,L.t("ui.mind")..c.survival.mind.."/"..st.max_mind,2.5,460)
                 expedition_meter(self,285,1680,450,c.survival.health,st.max_health,vmath.vector4(.60,.20,.16,1))
@@ -668,6 +702,7 @@ render=function(self)
                 if e.objective=="recover_relics" then objective=L.t("ui.relics").." "..(e.relics or 0).."/2" end
                 if e.objective=="defeat_boss" and e.boss_defeated then objective=L.t("ui.boss_defeated") end
                 expedition_label(self,540,1638,objective,2.2)
+                if not self.status_open then
                 local scene=scene_node(self,e)
                 expedition_label(self,260,458,L.t("ui.room").." "..e.room,2.3,460)
                 expedition_label(self,820,458,L.t("ui.hunger").." "..c.survival.hunger.."/100",2.3,460)
@@ -760,6 +795,12 @@ render=function(self)
                                 end)
                         end)
                     end
+                end
+                local losses={}
+                for _,effect in ipairs(e.status_damage or {}) do
+                    losses[#losses+1]=L.t("content."..effect.id).." -"..effect.hp.." HP"..(effect.mind>0 and (" / -"..effect.mind.." Mind") or "")
+                end
+                if #losses>0 then expedition_label(self,540,350,table.concat(losses," | "),2.0,960) end
                 end
             else
                 expedition_label(self,540,1530,L.t(e.state=="victory" and "ui.expedition_success" or "ui.adventurer_lost"),3.5)
@@ -880,7 +921,7 @@ function on_input(self,id,a)
         local e=self.profile.expedition
         if self.page~="expedition" or not e or e.state=="explore" or e.state=="combat" or e.state=="event" then return false end
         local ok,err=expedition.close(self.profile)
-        if ok then self.pack_open=false;self.pack_page=1;self.combat_part=nil;page(self,"hub")
+        if ok then self.pack_open=false;self.pack_page=1;self.combat_part=nil;self.status_open=false;page(self,"hub")
         else self.notice=L.t(err);render(self) end
         return true
     end
