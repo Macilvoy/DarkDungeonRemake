@@ -1,4 +1,9 @@
 # Progress — 2026-12-30
+
+## 2026-12-31 — combat stability continuation
+- Corrected zero-Mind refusal and last-Mind skill execution, removed unintended catch-breath bonus on interrupted actions, and reset the combat inventory on leaving combat. Empty medical supplies no longer present an active use button; exploration healing clears stale damage feedback.
+- Added regressions for refusal, last-Mind casting, medical supply turn consumption and unavailable supplies. `luatex --luaonly tests/run.lua` passed all eight suites. Lua 5.1 CI, Defold build, and real visual testing remain to be verified. The broader overhaul remains in progress.
+
 User reports local Defold 1.14.2 project launches with SDF font. Character generation test: 10,000 generated, 0..6 conditions counts 11/89/389/1492/3490/2982/1547, all assertions passed. User confirmed selector class/conditions, swipe, moving container, stationary background/button, short swipe reset and restart persistence. Actual code not yet uploaded or independently inspected. Naming prompt, hub transition, shared screen manager, hub, town, combat and multiplayer not implemented/verified. Empty hub resources were instructed but creation not confirmed. Next: upload local project, inspect tree, implement naming. No runtime tests performed by documentation author.
 
 ## Update
@@ -21,3 +26,4 @@ Naming and browser keyboard confirmed working by user. Refuge GUI, persistent ac
 - Refuge includes visible Town and Company roster buttons, horizontal swipes, and the existing vertical gestures. Each building has an explicit return button to the page it was opened from (town, refuge or roster).
 - Existing recruitment, recovery, inventory, promotion and memorial service logic and save format are unchanged. Interior art is used on service headers, character cards and relevant shop/empty states.
 - Mock GUI regressions exercise every entrance, matching interior frame, return path, map bounds/non-overlap, Blacksmith purchase and resale, hub-to-treatment shortcut, and horizontal map navigation. All Lua regression suites pass. Native Defold build and device visual verification remain outstanding.
+
