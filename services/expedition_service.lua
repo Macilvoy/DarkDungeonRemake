@@ -313,9 +313,10 @@ local function complete_turn(e,c,actor,extra)
  turns.next=actor=="hero" and "enemy" or "hero"
  if not c.alive or not e.enemy or e.state~="combat" then return end
  local s=stats.calculate(c)
- e.stamina=math.min(s.max_stamina,(e.stamina or s.max_stamina)+s.stamina_recovery+(extra or 0))
- -- Preserve the prior 12-enemy-stamina-per-solo-round budget, split across actors.
- e.enemy.stamina=math.min(e.enemy.max_stamina or 50,(e.enemy.stamina or 50)+6)
+ e.stamina=math.min(s.max_stamina,(e.stamina or s.max_stamina)+math.max(0.5,s.stamina_recovery*.5)+(extra or 0))
+ -- Ordinary attacks must consume more than passive recovery over a round.
+ e.enemy.stamina=math.min(e.enemy.max_stamina or 50,(e.enemy.stamina or 50)+2+(actor=="enemy" and e.enemy.resting and 8 or 0))
+ e.enemy.resting=nil
 end
 local function enemy_turn(d,c,rng,ability,stunned,intent)
  local e=d.expedition
@@ -330,6 +331,7 @@ local function enemy_turn(d,c,rng,ability,stunned,intent)
   enemy_action="stunned"
  elseif not can_attack then
   enemy_action="catch_breath"
+  e.enemy.resting=true
  elseif rng.chance(math.min(.95,s.dodge/100+(ability.evade or 0))) then
   enemy_action="dodged"
  else
@@ -721,14 +723,14 @@ function M.attack(p,part,skill)
   e.enemy.health=e.enemy.health-damage
   local received=0
   if e.enemy.health<=0 then
-   complete_turn(e,c,"hero",skill=="catch_breath" and 12 or 0)
+   complete_turn(e,c,"hero",skill=="catch_breath" and 8 or 0)
    if e.enemy.boss or rng.chance(.35) then drop(e,rng,e.enemy.boss) end
    if e.enemy.boss then e.boss_defeated=true;e.gold=e.gold+35;e.xp=e.xp+50 end
    e.state="explore";e.enemy=nil;e.cooldowns={};e.gold=e.gold+12;e.xp=e.xp+25
    d.statistics.enemies_killed=(d.statistics.enemies_killed or 0)+1
    if c.alive then breakdown(c,rng) end
   else
-   complete_turn(e,c,"hero",skill=="catch_breath" and 12 or 0)
+   complete_turn(e,c,"hero",skill=="catch_breath" and 8 or 0)
    received,enemy_action=enemy_turn(d,c,rng,ability,stunned,intent)
   end
   e.combat_log={skill=skill,damage=damage,received=received,enemy_action=enemy_action}
