@@ -1,5 +1,7 @@
 -- Generated from JSON; do not edit.
 return {
+    ["ui.new_condition"] = "New condition",
+    ["ui.positive_condition"] = "Positive condition",
  ["item.torch"]="Torch",
  ["ui.torch"]="Torchlight",
  ["ui.stamina"]="Stamina",
