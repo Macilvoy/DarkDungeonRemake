@@ -134,6 +134,29 @@ local function scene_node(self,e)
     gui.play_flipbook(n,dungeon_view.frame(e))
     gui.set_size_mode(n,gui.SIZE_MODE_MANUAL)
     gui.set_size(n,vmath.vector3(v.width,v.height,0))
+    if e.state~="combat" then
+        local light=e.torch or 100
+        local shade=.12+.88*light/100
+        gui.set_color(n,vmath.vector4(shade,shade,shade,1))
+        for _,tile in ipairs(dungeon_view.visible(e)) do
+            if tile.kind~="empty" then
+                local y=1050-160/(tile.distance)
+                if light==0 then
+                    if tile.kind=="combat" or tile.kind=="boss" then
+                        box(self,526,y,9,5,vmath.vector4(.95,.12,.08,1))
+                        box(self,554,y,9,5,vmath.vector4(.95,.12,.08,1))
+                    end
+                else
+                    local a=1/tile.distance
+                    local marker=box(self,540,y,55*a,120*a,vmath.vector4(.12,.10,.08,.8))
+                    if tile.kind=="combat" or tile.kind=="boss" then
+                        box(self,540-12*a,y+25*a,5*a,4*a,vmath.vector4(.8,.15,.08,a))
+                        box(self,540+12*a,y+25*a,5*a,4*a,vmath.vector4(.8,.15,.08,a))
+                    end
+                end
+            end
+        end
+    end
     return n
 end
 local function page(self,name)
@@ -636,7 +659,7 @@ render=function(self)
     elseif self.page=="provisions" then
         self.provisions=self.provisions or {}
         label(self,540,1600,L.t("ui.pack").." "..expedition.load({supplies=self.provisions}).."/"..expedition.capacity,1.3)
-        for i,item in ipairs({"ration","bandage","antidote","healing_salve"}) do
+        for i,item in ipairs({"ration","bandage","antidote","healing_salve","torch"}) do
             local id=item;local y=1450-(i-1)*240
             local owned=(self.profile.company.inventory or {})[id] or 0
             label(self,540,y,L.t("item."..id).." "..(self.provisions[id] or 0).."/"..owned,1.5)
@@ -702,6 +725,7 @@ render=function(self)
                 if e.objective=="recover_relics" then objective=L.t("ui.relics").." "..(e.relics or 0).."/2" end
                 if e.objective=="defeat_boss" and e.boss_defeated then objective=L.t("ui.boss_defeated") end
                 expedition_label(self,540,1638,objective,2.2)
+                expedition_label(self,540,1595,e.state=="combat" and (L.t("ui.stamina").." "..(e.stamina or st.max_stamina).."/"..st.max_stamina) or (L.t("ui.torch").." "..(e.torch or 100).."/100"),2.2)
                 if not self.status_open then
                 local scene=scene_node(self,e)
                 expedition_label(self,260,458,L.t("ui.room").." "..e.room,2.3,460)
@@ -744,18 +768,20 @@ render=function(self)
                         if e.pending_loot then expedition_button(self,540,270,940,98,L.t("ui.take_loot").." "..L.t("item."..e.pending_loot),function() act(expedition.take_loot(self.profile)) end) end
                         expedition_button(self,540,145,940,98,L.t("ui.close_pack"),function() self.pack_open=false;render(self) end)
                     else
-                        local function advance()
+                        local function advance(approach)
                             if self.animating then return end
                             self.animating=true
                             -- Visual travel first; exactly one service call when the step ends.
                             gui.animate(scene,gui.PROP_SCALE,vmath.vector3(1.16,1.16,1),
                                 gui.EASING_INQUAD,dungeon_view.step_duration,0,function()
                                     self.animating=false
-                                    act(expedition.advance(self.profile))
+                                    act(expedition.advance(self.profile,approach))
                                 end)
                         end
                         self.buttons[#self.buttons+1]={node=scene,fn=advance}
-                        expedition_button(self,540,268,940,105,L.t("ui.advance"),advance)
+                        expedition_button(self,285,268,450,105,L.t("ui.advance"),advance)
+                        expedition_button(self,795,268,450,105,L.t("ui.sneak"),function() advance("sneak") end)
+                        expedition_button(self,540,55,450,65,L.t("ui.extinguish"),function() act(expedition.extinguish(self.profile)) end)
                         expedition_button(self,540,145,940,98,L.t("ui.pack").." "..expedition.load(e).."/"..expedition.capacity,function() self.pack_open=true;self.pack_page=1;render(self) end)
                     end
                 else
@@ -783,9 +809,13 @@ render=function(self)
                     expedition_button(self,540,265,940,91,L.t("ui.target").." "..L.t("part."..self.combat_part),function()
                         for i,part in ipairs(targets) do if part==self.combat_part then self.combat_part=targets[i%#targets+1];break end end;render(self)
                     end)
-                    for i,id in ipairs(c.skills or {}) do
+                    local actions={} for _,id in ipairs(c.skills or {}) do actions[#actions+1]=id end
+                    actions[#actions+1]="catch_breath"
+                    expedition_label(self,540,1395,L.t("ui.stamina").." "..(e.enemy.stamina or 50).."/"..(e.enemy.max_stamina or 50),2.1)
+                    if not e.combat_log and e.surprise then expedition_label(self,540,397,L.t("surprise."..e.surprise),2.5) end
+                    for i,id in ipairs(actions) do
                         local skill=id
-                        expedition_button(self,i%2==1 and 286 or 794,150-math.floor((i-1)/2)*95,486,88,L.t("skill."..skill)..(expedition.cooldown(e,skill)>0 and (" ["..expedition.cooldown(e,skill).."]") or ""),function()
+                        expedition_button(self,i%2==1 and 286 or 794,185-math.floor((i-1)/2)*75,486,70,L.t("skill."..skill).." ("..expedition.stamina_cost(c,skill)..")"..(expedition.cooldown(e,skill)>0 and (" ["..expedition.cooldown(e,skill).."]") or ""),function()
                             if self.animating then return end
                             self.animating=true
                             gui.animate(scene,gui.PROP_COLOR,vmath.vector4(1,.72,.60,1),
