@@ -512,12 +512,25 @@ render=function(self)
             button(self,540,y,940,115,L.t("biome."..offer.biome).." | "..ranks[offer.rank],function()
                 local c=selected(self)
                 if not c then return end
-                local started,reason=expedition.start(self.profile,c.id,id)
-                if started then page(self,"expedition") else self.notice=L.t(reason);render(self) end
+                self.offer_id=id;self.provisions={};page(self,"provisions")
             end)
             label(self,540,y-85,L.t("objective."..(offer.objective or "find_exit")).." | "..(6*(2+offer.rank)+1+(offer.objective=="defeat_boss" and 1 or 0)).." "..L.t("ui.tiles"),1.2)
             label(self,540,y-135,L.t("biome_desc."..offer.biome),1.1)
         end
+    elseif self.page=="provisions" then
+        self.provisions=self.provisions or {}
+        for i,item in ipairs({"ration","bandage","antidote","healing_salve"}) do
+            local id=item;local y=1450-(i-1)*240
+            local owned=(self.profile.company.inventory or {})[id] or 0
+            label(self,540,y,L.t("item."..id).." "..(self.provisions[id] or 0).."/"..owned,1.5)
+            button(self,300,y-95,300,85,"-",function() self.provisions[id]=math.max(0,(self.provisions[id] or 0)-1);render(self) end)
+            button(self,780,y-95,300,85,"+",function() self.provisions[id]=math.min(owned,(self.provisions[id] or 0)+1);render(self) end)
+        end
+        button(self,540,245,900,100,L.t("ui.enter_dungeon"),function()
+                local c=selected(self);if not c then return end
+                local started,reason=expedition.start(self.profile,c.id,self.offer_id,self.provisions)
+                if started then page(self,"expedition") else self.notice=L.t(reason);render(self) end
+            end)
     elseif self.page=="expedition" then
         local e=self.profile.expedition
         local c=expedition.character(self.profile)
@@ -547,6 +560,11 @@ render=function(self)
                         button(self,540,255-(i-1)*105,900,90,L.t("choice."..id),function() act(expedition.choose(self.profile,id)) end)
                     end
                 elseif e.state=="explore" then
+                    label(self,540,1450,L.t("ui.hunger").." "..c.survival.hunger.."/100",1.3)
+                    for i,item in ipairs({"ration","bandage","antidote","healing_salve"}) do
+                        local id=item;local count=(e.supplies or {})[id] or 0
+                        if count>0 then button(self,i%2==1 and 280 or 800,255-math.floor((i-1)/2)*105,480,90,L.t("item."..id).." x"..count,function() act(expedition.use_supply(self.profile,id)) end) end
+                    end
                     button(self,540,1000,600,180,L.t("ui.advance"),function() act(expedition.advance(self.profile)) end)
                 else
                     box(self,540,1130,260,360,panel)
