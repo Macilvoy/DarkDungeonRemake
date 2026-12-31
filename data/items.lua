@@ -10,5 +10,13 @@ return {
  ration={shop="Market",price=8},
  antidote={shop="Market",price=15},
  healing_salve={shop="Market",price=20},
+ burial_relic={shop="Market",price=50,loot=true},
+ cave_crystal={shop="Market",price=40,loot=true},
+ sewer_pearl={shop="Market",price=45,loot=true},
+ ancient_resin={shop="Market",price=40,loot=true},
+ tomb_blade={shop="Blacksmith",slot="weapon",price=120,loot=true,modifiers={attack=9}},
+ crystal_staff={shop="Blacksmith",slot="weapon",price=120,loot=true,modifiers={magic_attack=10}},
+ plague_ward={shop="Nomad Wagon",slot="trinket",price=100,loot=true,modifiers={poison_resistance=25}},
+ root_mail={shop="Blacksmith",slot="armor",price=120,loot=true,modifiers={defense=7,dodge=3}},
  ancient_coin={shop="Market",price=20,loot=true}
 }
