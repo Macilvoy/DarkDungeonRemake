@@ -1,6 +1,7 @@
 local save=require("services.save_service")
 local stats=require("systems.stat_calculator")
 local random=require("systems.random")
+local dungeon=require("systems.dungeon_generator")
 local M={}
 local function copy(v)
  if type(v)~="table" then return v end
@@ -27,6 +28,10 @@ function M.start(p,id)
    if c.id==id and c.alive and not c.busy and not c.recovery then
     c.busy=true
     d.expedition={character_id=id,room=0,state="explore",gold=0,loot=0,xp=0}
+    local rng=random.new(d.rng_state)
+    d.expedition.layout=dungeon.generate(rng)
+    d.expedition.node=d.expedition.layout.entrance
+    d.rng_state=rng.get_state()
     d.statistics.expeditions_started=(d.statistics.expeditions_started or 0)+1
     return true
    end
@@ -62,13 +67,19 @@ function M.advance(p)
   e.event_result=nil
   c.survival.hunger=math.min(100,c.survival.hunger+3)
   c.survival.stress=math.min(100,c.survival.stress+2*(stats.calculate(c).stress_gain or 1)*(stats.calculate(c).narrow_passage_stress or 1))
-  if e.room>=8 then finish(d,c,true)
-  elseif rng.chance(0.45) then
+  if not e.layout then
+   e.layout=dungeon.generate(rng);e.node=e.layout.entrance
+  end
+  local current=e.layout.nodes[e.node]
+  local next_id=e.next_node or current.next
+  if not next_id then return false,"error.action_unavailable" end
+  e.next_node=nil;e.node=next_id
+  local tile=e.layout.nodes[next_id]
+  if tile.kind=="exit" then finish(d,c,true)
+  elseif tile.kind=="combat" then
    e.state="combat";e.enemy={health=12+e.room*2,attack=5+e.room};e.combat_log=nil
-  else
-   local events={"junction","chest","trap","shrine"}
-   e.event=events[rng.integer(1,#events)]
-   e.state="event"
+  elseif tile.kind~="empty" then
+   e.event=tile.kind;e.state="event"
   end
   d.rng_state=rng.get_state()
   return true
@@ -85,6 +96,7 @@ function M.choose(p,choice)
   e.event_result="safe"
   if e.event=="junction" then
    e.path=choice
+   if e.layout then e.next_node=e.layout.nodes[e.node][choice] end
    if rng.chance(.35) then e.gold=e.gold+8;e.event_result="gold" end
   elseif e.event=="chest" and choice=="open" then
    if rng.chance(.75) then e.gold=e.gold+15;e.loot=e.loot+1;e.event_result="treasure"
