@@ -48,6 +48,7 @@ local function finish(d,c,won)
   d.statistics.characters_lost=(d.statistics.characters_lost or 0)+1
   d.company.memorial=d.company.memorial or {}
   d.company.memorial[#d.company.memorial+1]={id=c.id,name=c.name,class=c.class,level=c.level}
+  if d.company.selected_character_id==c.id then d.company.selected_character_id=nil end
  end
  e.state=won and "victory" or "death"
 end
@@ -94,6 +95,14 @@ end
 function M.close(p)
  return change(p,function(d)
   if not d.expedition or (d.expedition.state~="victory" and d.expedition.state~="death") then return false,"error.action_unavailable" end
+  for i=#d.company.roster,1,-1 do
+   if not d.company.roster[i].alive then table.remove(d.company.roster,i) end
+  end
+  if not d.company.selected_character_id then
+   for _,c in ipairs(d.company.roster) do
+    if c.alive and not c.busy and not c.recovery then d.company.selected_character_id=c.id;break end
+   end
+  end
   d.expedition=nil
   return true
  end)
