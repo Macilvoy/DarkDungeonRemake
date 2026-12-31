@@ -430,7 +430,10 @@ function M.stealth_chance(c,torch,awareness)
  local light=math.max(0,math.min(100,torch or 100))
  local multiplier=light==0 and 0 or math.ceil(light/25)/4
  local alert=awareness=="alerted" and 0 or awareness=="suspicious" and .5 or 1
- return math.floor(math.max(0,math.min(80,base))*multiplier*alert)
+ -- Hunger, leg injuries and mental deterioration reduce approach control.
+ local mobility=math.min(1,st.speed/math.max(1,a.agility))
+ local focus=math.min(1,st.accuracy/math.max(1,60+a.perception*2))
+ return math.floor(math.max(0,math.min(80,base))*multiplier*alert*mobility*focus)
 end
 function M.advance(p)
  return change(p,function(d)
