@@ -6,6 +6,10 @@ function M.run()
     assert(view.depth(50)==3 and view.depth(25)==2 and view.depth(0)==1)
     local preview={torch=100,node="a",layout={nodes={a={next="b"},b={kind="combat",enemy_id="crypt_guardian",next="c"},c={kind="junction",next="d"},d={kind="chest"}}}}
     assert(#view.visible(preview)==2 and view.visible(preview)[1].enemy_id=="crypt_guardian")
+    local cycle={torch=100,node="a",layout={nodes={a={next="b"},b={kind="empty",next="a"}}}}
+    assert(#view.visible(cycle)==1,"current tile must not reappear in a cyclic preview")
+    cycle.layout.nodes.a.next="a"
+    assert(#view.visible(cycle)==0,"self-loop must not produce a phantom tile")
     local scene=view.scene(preview,0)
     assert(scene.terminal=="junction" and #scene.objects==1 and scene.objects[1].frame=="crypt_guardian")
     local motion=view.scene(preview,.5)
