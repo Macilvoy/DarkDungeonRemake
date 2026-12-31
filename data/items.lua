@@ -6,6 +6,7 @@ return {
  chainmail={shop="Blacksmith",slot="armor",price=60,modifiers={defense=6,speed=-1}},
  lucky_charm={shop="Nomad Wagon",slot="trinket",price=45,modifiers={luck=3}},
  warding_ring={shop="Nomad Wagon",slot="trinket",price=50,modifiers={fear_resistance=10}},
+ torch={shop="Market",price=5,stock=12},
  bandage={shop="Market",price=10,stock=5},
  ration={shop="Market",price=8,stock=8},
  antidote={shop="Market",price=15,stock=3},
