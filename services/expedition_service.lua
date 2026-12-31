@@ -31,7 +31,7 @@ function M.offers(p)
   local unlocked=math.min(7,d.company.rank_index or 1)
   for i=1,rng.integer(1,4) do
    local biome=table.remove(pool,rng.integer(1,#pool))
-   offers[i]={id=i,biome=biome,rank=rng.integer(math.max(1,unlocked-2),unlocked),objective="find_exit"}
+   offers[i]={id=i,biome=biome,rank=rng.integer(math.max(1,unlocked-2),unlocked),objective=({"find_exit","recover_relics","defeat_boss"})[rng.integer(1,3)]}
   end
   d.company.dungeon_offers=offers;d.rng_state=rng.get_state()
   return true
@@ -49,7 +49,9 @@ function M.start(p,id,offer_id)
     d.expedition={character_id=id,room=0,state="explore",gold=0,loot=0,xp=0}
     local rng=random.new(d.rng_state)
     d.expedition.biome=offer.biome
-    d.expedition.layout=dungeon.generate(rng,rank)
+    d.expedition.objective=offer.objective or "find_exit"
+    d.expedition.relics=0
+    d.expedition.layout=dungeon.generate(rng,rank,d.expedition.objective)
     d.company.dungeon_offers=nil
     d.expedition.node=d.expedition.layout.entrance
     d.rng_state=rng.get_state()
@@ -64,6 +66,7 @@ local function finish(d,c,won)
  local e=d.expedition
  c.busy=nil
  if won then
+  if e.objective=="recover_relics" then e.gold=e.gold+30;e.xp=e.xp+30 end
   d.company.gold=d.company.gold+e.gold+20
   d.company.inventory=d.company.inventory or {}
   d.company.inventory.ancient_coin=(d.company.inventory.ancient_coin or 0)+e.loot
@@ -73,7 +76,7 @@ local function finish(d,c,won)
   c.alive=false
   d.statistics.characters_lost=(d.statistics.characters_lost or 0)+1
   d.company.memorial=d.company.memorial or {}
-  d.company.memorial[#d.company.memorial+1]={id=c.id,name=c.name,class=c.class,level=c.level,cause=(biomes.biomes[e.biome or "crypt"]).enemy,dungeon=e.biome or "crypt"}
+  d.company.memorial[#d.company.memorial+1]={id=c.id,name=c.name,class=c.class,level=c.level,cause=e.enemy and e.enemy.id or (biomes.biomes[e.biome or "crypt"]).enemy,dungeon=e.biome or "crypt"}
   if d.company.selected_character_id==c.id then d.company.selected_character_id=nil end
  end
  e.state=won and "victory" or "death"
@@ -96,9 +99,12 @@ function M.advance(p)
   if not next_id then return false,"error.action_unavailable" end
   e.next_node=nil;e.node=next_id
   local tile=e.layout.nodes[next_id]
-  if tile.kind=="exit" then finish(d,c,true)
-  elseif tile.kind=="combat" then
+  if tile.kind=="exit" then
+   if e.objective=="recover_relics" and (e.relics or 0)<2 or e.objective=="defeat_boss" and not e.boss_defeated then return false,"error.objective_incomplete" end
+   finish(d,c,true)
+  elseif tile.kind=="combat" or tile.kind=="boss" then
    e.state="combat";local biome=biomes.biomes[e.biome or "crypt"];e.enemy={id=biome.enemy,health=12+math.floor(e.room/3)+((e.layout.rank or 1)-1)*5+biome.health,attack=5+math.floor(e.room/6)+((e.layout.rank or 1)-1)*2+biome.attack};e.combat_log=nil
+   if tile.kind=="boss" then e.enemy.boss=true;e.enemy.id="boss_"..(e.biome or "crypt");e.enemy.health=e.enemy.health*2;e.enemy.attack=e.enemy.attack+3 end
   elseif tile.kind~="empty" then
    e.event=tile.kind;e.state="event"
   end
@@ -106,7 +112,7 @@ function M.advance(p)
   return true
  end)
 end
-local choices={junction={left=true,right=true},chest={open=true,leave=true},trap={disarm=true,avoid=true},shrine={pray=true,leave=true}}
+local choices={relic={recover=true},junction={left=true,right=true},chest={open=true,leave=true},trap={disarm=true,avoid=true},shrine={pray=true,leave=true}}
 function M.choose(p,choice)
  return change(p,function(d)
   local e=d.expedition
@@ -115,7 +121,9 @@ function M.choose(p,choice)
   local rng=random.new(d.rng_state)
   local st=stats.calculate(c)
   e.event_result="safe"
-  if e.event=="junction" then
+  if e.event=="relic" then
+   e.relics=(e.relics or 0)+1;e.event_result="relic"
+  elseif e.event=="junction" then
    e.path=choice
    if e.layout then e.next_node=e.layout.nodes[e.node][choice] end
    if rng.chance(.35) then e.gold=e.gold+8;e.event_result="gold" end
@@ -192,6 +200,7 @@ function M.attack(p,part,skill)
   e.enemy.health=e.enemy.health-damage
   local received=0
   if e.enemy.health<=0 then
+   if e.enemy.boss then e.boss_defeated=true;e.gold=e.gold+35;e.xp=e.xp+50 end
    e.state="explore";e.enemy=nil;e.gold=e.gold+12;e.xp=e.xp+25
    d.statistics.enemies_killed=(d.statistics.enemies_killed or 0)+1
   elseif not stunned and not rng.chance(math.min(.95,s.dodge/100+(ability.evade or 0))) then
