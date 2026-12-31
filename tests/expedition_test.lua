@@ -205,6 +205,20 @@ function M.run()
   save.save=function()return false end
   assert(not expedition.attack(order,"torso","catch_breath") and order.expedition.turns.hero==before_order)
   save.save=function()return true end
+  -- New condition history is recorded once, with encounter context, only
+  -- after a successful save. A failed write must not leak an acquired injury.
+  local history=profile()
+  assert(expedition.start(history,"hero",1,{}))
+  history.expedition.state="event";history.expedition.event="trap";history.rng_state=120000
+  save.save=function()return false end
+  assert(not expedition.choose(history,"disarm") and not history.expedition.condition_history)
+  save.save=function()return true end
+  assert(expedition.choose(history,"disarm"))
+  local records=history.expedition.condition_history
+  assert(records and #records==1 and records[1].id=="damaged_knee" and records[1].source=="event" and records[1].detail=="trap")
+  history.expedition.state="event";history.expedition.event="trap";history.rng_state=120000
+  assert(expedition.choose(history,"disarm") and #history.expedition.condition_history==1)
+  assert(expedition.retreat(history) and #history.expedition.condition_history==1)
   -- Extraction is transactional, does not complete objectives, and cannot
   -- silently discard pending loot or grant the same rewards twice.
   local extracted=profile()

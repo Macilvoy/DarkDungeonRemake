@@ -1,17 +1,28 @@
 local M={}
 function M.run()
     local view=require("systems.dungeon_view")
-    assert(view.frame({state="explore",room=0})=="crypt_corridor_01")
-    assert(view.frame({state="explore",room=1})=="crypt_corridor_02")
-    assert(view.frame({state="event",room=2})=="crypt_corridor_01")
-    assert(view.frame({state="combat",room=1})=="crypt_combat")
-    local preview={torch=100,node="a",layout={nodes={a={next="b"},b={kind="combat",enemy_id="crypt_guardian",next="c"},c={kind="junction"}}}}
+    local raster=require("systems.corridor_renderer")
+    assert(view.depth(100)==5 and view.depth(76)==5 and view.depth(75)==4)
+    assert(view.depth(50)==3 and view.depth(25)==2 and view.depth(0)==1)
+    local preview={torch=100,node="a",layout={nodes={a={next="b"},b={kind="combat",enemy_id="crypt_guardian",next="c"},c={kind="junction",next="d"},d={kind="chest"}}}}
     assert(#view.visible(preview)==2 and view.visible(preview)[1].enemy_id=="crypt_guardian")
-    preview.torch=0;assert(#view.visible(preview)==1)
-    assert(view.project(1).width>view.project(5).width)
-    local layers=view.layers({torch=100})
-    assert(#layers==5 and layers[1].brightness<layers[5].brightness)
-    assert(#view.layers({torch=0})==1)
+    local scene=view.scene(preview,0)
+    assert(scene.terminal=="junction" and #scene.objects==1 and scene.objects[1].frame=="crypt_guardian")
+    local motion=view.scene(preview,.5)
+    assert(math.abs(scene.objects[1].z-motion.objects[1].z-view.tile_length*.5)<.001)
+    assert(view.project(2).width>view.project(5).width)
+    local rgb=raster.render(scene,36,40)
+    assert(#rgb==36*40*3 and rgb==raster.render(scene,36,40))
+    assert(rgb~=raster.render(motion,36,40))
+    for _,biome in ipairs({"sewers","caverns","woods"}) do
+        preview.biome=biome;assert(rgb~=raster.render(view.scene(preview,0),36,40))
+    end
+    preview.biome="crypt";preview.torch=0
+    assert(#view.visible(preview)==1 and raster.render(view.scene(preview,0),36,40)==string.rep("\0",36*40*3))
+    preview.torch=100;preview.node="c";preview.state="event";preview.event="junction"
+    assert(#view.visible(preview)==0 and view.scene(preview,0).terminal=="junction")
+    preview.event="locked_door";assert(view.scene(preview,0).objects[1].frame=="locked_door")
+    assert(view.hero_frame("mage")=="rear_mage" and view.enemy_frame("cave_bat")=="cave_bat")
     local save=require("services.save_service")
     local expedition=require("services.expedition_service")
     local random=require("systems.random")
@@ -34,6 +45,7 @@ function M.run()
         e.layout={rank=1,nodes={a={next="b"},b={kind="empty",next="c"},c={kind="combat",next="d"},d={kind="exit"}}}
         e.node="a"
         local nodes,animation={},nil
+        local textures={};local uploads=0
         local function vec(x,y,z,w)
             if type(x)=="table" then return {x=x.x,y=x.y,z=x.z,w=x.w} end
             return {x=x or 0,y=y or 0,z=z or 0,w=w or 0}
@@ -53,7 +65,18 @@ function M.run()
             set_parent=function(n,p)assert(not n.deleted);n.parent=p end,
             get_parent=function(n)return n.parent end,
             delete_node=function(n)assert(not n.deleted);n.deleted=true end,
+            new_texture=function(id,w,h,format,data,flip)
+                assert(not textures[id] and format=="rgb" and #data==w*h*3 and flip)
+                textures[id]={w=w,h=h};uploads=uploads+1;return true
+            end,
+            set_texture_data=function(id,w,h,format,data,flip)
+                assert(textures[id] and textures[id].w==w and textures[id].h==h and #data==w*h*3 and flip)
+                uploads=uploads+1
+            end,
+            delete_texture=function(id)assert(textures[id]);textures[id]=nil end,
             set_texture=function(n,v)n.texture=v end,
+            set_position=function(n,v)n.pos=v end,
+            set_enabled=function(n,v)n.enabled=v end,
             play_flipbook=function(n,v)n.frame=v end,
             set_size=function(n,v)n.size=v end,
             pick_node=function(n,x,y)
@@ -72,27 +95,33 @@ function M.run()
             on_input(self,"touch",{x=x,y=y,pressed=true})
             on_input(self,"touch",{x=x,y=y,released=true})
         end
-        local function frame()
-            for i=#nodes,1,-1 do local n=nodes[i];if not n.deleted and n.texture=="crypt" then return n.frame end end
+        local function has_texture(id,frame)
+            for _,n in ipairs(nodes) do
+                if not n.deleted and n.texture==id and (not frame or n.frame==frame) then return true end
+            end
+            return false
         end
         local function finish()
-            local callback=assert(animation,"animation expected")
-            animation=nil;callback()
+            while animation do local callback=animation;animation=nil;callback() end
+            if self.travel then update(self,.1);assert(has_texture("corridor_motion"));update(self,1) end
+            if self.condition_notice then
+                while self.condition_notice do update(self,3);tap(540,790) end
+            end
         end
-        assert(frame()=="crypt_corridor_01")
+        assert(has_texture("corridor_view") and self.expedition_scene.dynamic)
         tap(795,55);assert(self.retreat_confirm)
-        tap(540,1050);assert(not animation and profile.expedition.room==0)
+        tap(540,1050);assert(not animation and not self.travel and profile.expedition.room==0)
         tap(285,815);assert(not self.retreat_confirm and profile.expedition.state=="explore")
         tap(795,55);assert(self.retreat_confirm)
         on_input(self,"name_cancel",{pressed=true});assert(not self.retreat_confirm)
         tap(540,145);assert(self.pack_open)
-        tap(540,1050);assert(not animation and profile.expedition.room==0)
+        tap(540,1050);assert(not animation and not self.travel and profile.expedition.room==0)
         tap(540,145);assert(not self.pack_open)
-        tap(540,1050);assert(animation and self.animating)
+        tap(540,1050);assert(self.travel and self.animating)
         tap(540,268);assert(profile.expedition.room==0)
-        finish();assert(profile.expedition.room==1 and frame()=="crypt_corridor_02" and not self.animating)
+        finish();assert(profile.expedition.room==1 and has_texture("corridor_view") and not self.animating and uploads>=3)
         tap(285,268);finish()
-        assert(profile.expedition.state=="combat" and frame()=="crypt_combat")
+        assert(profile.expedition.state=="combat" and has_texture("encounters","rear_knight") and has_texture("encounters",view.enemy_frame(profile.expedition.enemy.id)))
         local old_part=self.combat_part
         tap(540,305)
         assert(self.combat_part~=nil and self.combat_part~=old_part)
@@ -125,6 +154,7 @@ function M.run()
         tap(795,815);assert(profile.expedition.state=="retreat" and not self.retreat_confirm)
         assert(has_text("CRITICAL") and profile.company.roster[1].alive)
         on_input(self,"name_cancel",{pressed=true});assert(not profile.expedition and self.page=="hub")
+        final(self);assert(not next(textures))
     end)
     for _,key in ipairs(global_names) do _G[key]=old[key] end
     save.save=old_save;save.load=old_load
