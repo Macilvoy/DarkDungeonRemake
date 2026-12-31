@@ -1,0 +1,68 @@
+local items=require("data.items")
+local save=require("services.save_service")
+local M={}
+local function copy(v)
+ if type(v)~="table" then return v end
+ local t={} for k,x in pairs(v) do t[k]=copy(x) end return t
+end
+local function transaction(p,fn)
+ local d=copy(p)
+ d.company.inventory=d.company.inventory or {}
+ local ok,err=fn(d.company)
+ if not ok then return false,err end
+ if not save.save(d) then return false,"error.save_failed" end
+ for k in pairs(p) do p[k]=nil end
+ for k,v in pairs(d) do p[k]=v end
+ return true
+end
+function M.count(p,id) return (p.company.inventory or {})[id] or 0 end
+function M.buy(p,id,shop)
+ local item=items[id]
+ if not item or item.loot or item.shop~=shop then return false,"error.item_unavailable" end
+ return transaction(p,function(c)
+  if c.gold<item.price then return false,"error.not_enough_gold" end
+  c.gold=c.gold-item.price
+  c.inventory[id]=(c.inventory[id] or 0)+1
+  return true
+ end)
+end
+function M.sell(p,id,shop)
+ local item=items[id]
+ if not item or item.shop~=shop then return false,"error.item_unavailable" end
+ return transaction(p,function(c)
+  if (c.inventory[id] or 0)<1 then return false,"error.item_unavailable" end
+  c.inventory[id]=c.inventory[id]-1
+  c.gold=c.gold+math.floor(item.price/2)
+  return true
+ end)
+end
+local function available(c,id)
+ for _,v in ipairs(c.roster) do if v.id==id and v.alive and not v.busy and not v.recovery then return v end end
+end
+function M.equip(p,character_id,id)
+ local item=items[id]
+ if not item or not item.slot then return false,"error.item_unavailable" end
+ return transaction(p,function(c)
+  local v=available(c,character_id)
+  if not v then return false,"error.adventurer_unavailable" end
+  if (c.inventory[id] or 0)<1 then return false,"error.item_unavailable" end
+  v.equipment=v.equipment or {}
+  local old=v.equipment[item.slot]
+  if old then c.inventory[old]=(c.inventory[old] or 0)+1 end
+  c.inventory[id]=c.inventory[id]-1
+  v.equipment[item.slot]=id
+  return true
+ end)
+end
+function M.unequip(p,character_id,slot)
+ return transaction(p,function(c)
+  local v=available(c,character_id)
+  if not v then return false,"error.adventurer_unavailable" end
+  local id=(v.equipment or {})[slot]
+  if not id then return false,"error.item_unavailable" end
+  c.inventory[id]=(c.inventory[id] or 0)+1
+  v.equipment[slot]=nil
+  return true
+ end)
+end
+return M
