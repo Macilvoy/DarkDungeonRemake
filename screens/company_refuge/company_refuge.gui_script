@@ -246,6 +246,10 @@ render=function(self)
                     end
                     if not treatable then label(self,540,y,L.t("ui.no_treatable_injuries"),1.3) end
                     eligible=treatable
+                elseif building=="Guild" then
+                    label(self,540,790,L.t("ui.level")..c.level,1.5)
+                    label(self,540,710,L.t("ui.skill_training"),1.5)
+                    eligible=recovery.needs(c,building)
                 elseif building=="Inn" then
                     label(self,540,790,L.t("ui.level")..c.level,1.7)
                     label(self,540,710,L.t("ui.unrealized_xp")..c.experience,1.5)
@@ -271,7 +275,7 @@ render=function(self)
                 local treatment=options[self.treatment_index]
                 local description=({Sanitarium=L.t("ui.treat_recoverable_injuries"),Tavern=L.t("ui.tavern_recovery"),Chapel=L.t("ui.chapel_recovery"),Inn=L.t("ui.rest_and_realize_experience")})[self.building]
                 if treatment and not c.recovery then
-                    local treatment_name=treatment.name and L.content(treatment.name) or L.t("ui.treatment_"..treatment.id)
+                    local treatment_name=treatment.category=="skill" and (L.t("skill."..treatment.id).."  Lv "..treatment.target_level) or (treatment.name and L.content(treatment.name) or L.t("ui.treatment_"..treatment.id))
                     button(self,540,485,900,80,treatment_name.."  ("..self.treatment_index.."/"..#options..")",function()
                         self.treatment_index=self.treatment_index%#options+1
                         render(self)
