@@ -156,7 +156,7 @@ function M.calculate(character)
     stats.accuracy=stats.accuracy*({1,1,.85,.70,.45})[mental]
     if mental==5 then stats.attack=stats.attack*.5;stats.magic_attack=stats.magic_attack*.5 end
     stats.max_stamina=math.max(15,math.floor((30+a.endurance*3)*power))
-    stats.stamina_recovery=math.max(1,math.floor((4+a.endurance*.4)*precision))
+    stats.stamina_recovery=math.max(1,math.floor((1+a.endurance*.12)*precision))
     stats.stamina_efficiency=math.min(35,a.agility)
     if (character.equipment or {}).armor=="chainmail" then stats.stamina_efficiency=math.max(0,stats.stamina_efficiency-10) end
     local percentage_stats = {
