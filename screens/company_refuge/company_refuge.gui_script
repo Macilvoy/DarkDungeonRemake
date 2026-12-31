@@ -548,7 +548,7 @@ render=function(self)
         local c=expedition.character(self.profile)
         if e and c then
             local function act(ok,err)
-                if not ok then self.notice=L.t(err) end
+                self.notice=ok and "" or L.t(err)
                 render(self)
             end
             if e.state=="explore" or e.state=="combat" or e.state=="event" then
@@ -605,12 +605,12 @@ render=function(self)
                 else
                     box(self,540,1130,260,360,panel)
                     label(self,540,1130,L.t("enemy."..(e.enemy.id or "crypt_guardian")),1.4)
-                    label(self,540,900,L.t("ui.hp")..e.enemy.health,1.4)
-                    label(self,540,790,L.t("intent."..expedition.intent(e.enemy)),1.2)
+                    label(self,540,1030,L.t("ui.hp")..e.enemy.health,1.4)
+                    label(self,540,970,L.t("intent."..expedition.intent(e.enemy)),1.2)
                     local wounds=expedition.wounds(e.enemy)
                     for i=1,math.min(4,#wounds) do
                         local w=wounds[i]
-                        label(self,540,760-i*32,L.t(w.missing and "ui.missing_limb" or "ui.damaged_limb").." "..L.t("part."..w.part),1.0)
+                        label(self,540,850-i*32,L.t(w.missing and "ui.missing_limb" or "ui.damaged_limb").." "..L.t("part."..w.part),1.0)
                     end
                     local targets=expedition.targets(e.enemy)
                     local valid=false for _,part in ipairs(targets) do if part==self.combat_part then valid=true end end
@@ -636,7 +636,7 @@ render=function(self)
                 end
                 button(self,540,245,900,100,L.t("ui.return_refuge"),function()
                     local ok,err=expedition.close(self.profile)
-                    if ok then page(self,"hub") else act(ok,err) end
+                    if ok then self.pack_open=false;self.pack_page=1;self.combat_part=nil;page(self,"hub") else act(ok,err) end
                 end)
             end
         end
@@ -745,7 +745,7 @@ function on_input(self,id,a)
             if self.page=="hub" then page(self,dy>0 and "roster" or "town")
             elseif self.page=="roster" and dy<0 and living_roster(self)[self.index] then self.hero_tab=1;self.condition_page=1;self.hero_slot=nil;self.hero_item=1;page(self,"hero")
             elseif dy>0 and self.page=="hero" and self.hero_slot then self.hero_slot=nil;render(self)
-            elseif dy>0 and self.page~="expedition" then page(self,self.page=="building" and (self.building_parent or "town") or "hub") end
+            elseif dy>0 and self.page~="expedition" then page(self,self.page=="hero" and "roster" or (self.page=="building" and (self.building_parent or "town") or "hub")) end
             return true
         end
         if direction and self.page=="building" and (self.building=="Blacksmith" or self.building=="Market" or self.building=="Nomad Wagon") then
