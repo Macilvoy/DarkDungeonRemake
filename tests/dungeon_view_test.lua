@@ -21,6 +21,11 @@ function M.run()
     local rgb=raster.render(scene,36,40)
     assert(#rgb==36*40*3 and rgb==raster.render(scene,36,40))
     assert(rgb~=raster.render(motion,36,40))
+    -- The visibility cutoff must be black, while physical barriers remain visible.
+    local cutoff={biome="crypt",light=100,end_z=.4,terminal="dark"}
+    assert(raster.render(cutoff,36,40)==string.rep("\0",36*40*3))
+    cutoff.terminal="locked_door"
+    assert(raster.render(cutoff,36,40)~=string.rep("\0",36*40*3))
     for _,biome in ipairs({"sewers","caverns","woods"}) do
         preview.biome=biome;assert(rgb~=raster.render(view.scene(preview,0),36,40))
     end
