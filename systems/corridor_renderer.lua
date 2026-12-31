@@ -147,7 +147,14 @@ function M.render(scene,w,h,flicker)
             if face==2 then weathering=weathering*(.88+.12*sin(z*3+x*5)^2) end
         end
         local shade=attenuation*(.07+.93*fog)*shape*p[5]*1.95*variation*weathering
+        -- An unlit terminal is a visibility boundary, not a physical wall.
+        -- Fade both direct and ambient illumination into the same black void.
         local ambient=light/100*1.6
+        if terminal=="dark" then
+            local fade=max(0,min(1,(reach-d)/max(.4,view.tile_length)))
+            shade=shade*fade
+            ambient=ambient*fade
+        end
         result[i]=char(
             min(255,max(0,floor(t[k+1]*shade*1.13+ambient))),
             min(255,max(0,floor(t[k+2]*shade*.97+ambient))),
