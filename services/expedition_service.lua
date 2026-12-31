@@ -271,7 +271,7 @@ function M.advance(p)
   return true
  end)
 end
-local choices={relic={recover=true},junction={left=true,right=true},chest={open=true,leave=true},trap={disarm=true,avoid=true},shrine={pray=true,leave=true}}
+local choices={camp={rest=true,leave=true},merchant={trade=true,leave=true},stranger={help=true,leave=true},cursed_object={touch=true,leave=true},locked_door={force=true,leave=true},relic={recover=true},junction={left=true,right=true},chest={open=true,leave=true},trap={disarm=true,avoid=true},shrine={pray=true,leave=true}}
 function M.choose(p,choice)
  return change(p,function(d)
   local e=d.expedition
@@ -280,7 +280,41 @@ function M.choose(p,choice)
   local rng=random.new(d.rng_state)
   local st=stats.calculate(c)
   e.event_result="safe"
-  if e.event=="relic" then
+  if e.event=="camp" and choice=="rest" then
+   c.survival.health=math.min(st.max_health,c.survival.health+6)
+   c.survival.mind=math.min(st.max_mind,c.survival.mind+8)
+   c.survival.stress=math.max(0,c.survival.stress-10)
+   c.survival.hunger=math.min(100,c.survival.hunger+5)
+   e.event_result="rested"
+  elseif e.event=="merchant" and choice=="trade" then
+   if e.gold<10 then return false,"error.not_enough_gold" end
+   if M.load(e)>=M.capacity then return false,"error.pack_full" end
+   e.gold=e.gold-10;e.supplies=e.supplies or {}
+   local id=rng.choice({"ration","bandage","antidote","healing_salve"})
+   e.supplies[id]=(e.supplies[id] or 0)+1;e.loot_notice=id;e.event_result="traded"
+  elseif e.event=="stranger" and choice=="help" then
+   if (e.supplies or {}).ration and e.supplies.ration>0 then
+    e.supplies.ration=e.supplies.ration-1
+    if rng.chance(.7) then drop(e,rng,false);e.event_result="gratitude"
+    else c.survival.stress=math.min(100,c.survival.stress+8);e.event_result="betrayed" end
+   else return false,"error.not_enough_supplies" end
+  elseif e.event=="cursed_object" and choice=="touch" then
+   if rng.chance(math.min(.85,.35+st.attributes.willpower*.025)) then
+    drop(e,rng,true);e.event_result="curse_reward"
+   else
+    add_condition(c,"afflictions","paranoia")
+    c.survival.mind=math.max(0,c.survival.mind-12)
+    c.survival.stress=math.min(100,c.survival.stress+20);e.event_result="cursed"
+   end
+  elseif e.event=="locked_door" and choice=="force" then
+   if rng.chance(math.min(.9,.25+st.attributes.strength*.04)) then
+    e.gold=e.gold+12;drop(e,rng,false);e.event_result="treasure"
+   else
+    c.survival.health=math.max(0,c.survival.health-5)
+    if not rng.chance(st.bleed_resistance/100) then add_condition(c,"injuries","bleeding") end
+    e.event_result="injury"
+   end
+  elseif e.event=="relic" then
    e.relics=(e.relics or 0)+1;e.event_result="relic"
   elseif e.event=="junction" then
    e.path=choice
@@ -314,7 +348,7 @@ function M.choose(p,choice)
   end
   breakdown(c,rng)
   e.event=nil;e.state="explore"
-  if c.survival.health<=0 then finish(d,c,false);d.company.memorial[#d.company.memorial].cause=biomes.biomes[e.biome or "crypt"].hazard end
+  if c.survival.health<=0 then finish(d,c,false);d.company.memorial[#d.company.memorial].cause=choice=="force" and "locked_door" or biomes.biomes[e.biome or "crypt"].hazard end
   d.rng_state=rng.get_state()
   return true
  end)
