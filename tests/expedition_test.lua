@@ -161,10 +161,50 @@ function M.run()
    if ambushed.expedition.surprise=="hero_surprised" then
     assert(ambushed.expedition.state=="combat" and expedition.is_critical(ambushed.company.roster[1]))
     assert(ambushed.expedition.health_notice=="critical")
+    assert(ambushed.expedition.turns.next=="hero" and ambushed.expedition.turns.hero==0 and ambushed.expedition.turns.enemy==1)
+    assert(ambushed.expedition.combat_log.skill=="opening_enemy" and ambushed.expedition.enemy.turn==1)
+    assert(ambushed.expedition.enemy.stamina==44)
     saw_surprise=true;break
    end
   end
   assert(saw_surprise)
+  -- Unlike the old guaranteed free hit, an enemy initiative turn can miss.
+  local dodged=false
+  for seed=1,100 do
+   local q=profile()
+   assert(expedition.start(q,"hero",1,{}))
+   local h=q.company.roster[1];h.attributes.agility=50
+   local hp=h.survival.health
+   q.expedition.layout={rank=1,nodes={a={next="b"},b={kind="combat",enemy_id="crypt_guardian",awareness="alerted"}}}
+   q.expedition.node="a";q.expedition.torch=0;q.rng_state=seed*1000
+   assert(expedition.advance(q))
+   if q.expedition.surprise=="hero_surprised" and q.expedition.combat_log.enemy_action=="dodged" then
+    assert(q.company.roster[1].survival.health==hp)
+    assert(q.expedition.turns.hero==0 and q.expedition.turns.enemy==1 and q.expedition.turns.next=="hero")
+    dodged=true;break
+   end
+  end
+  assert(dodged)
+  local legacy=combat()
+  legacy.expedition.enemy.turn=4;legacy.expedition.surprise="hero_surprised"
+  assert(expedition.hero_turn_number(legacy.expedition)==4 and not legacy.expedition.turns)
+  assert(expedition.attack(legacy,"torso","catch_breath"))
+  assert(legacy.expedition.turns.hero==4 and legacy.expedition.turns.enemy==5 and legacy.expedition.turns.next=="hero")
+  assert(expedition.hero_turn_number(legacy.expedition)==5)
+  local order=combat()
+  order.expedition.turns={hero=0,enemy=0,next="enemy"}
+  assert(not expedition.attack(order,"torso","catch_breath"))
+  order.expedition.turns.next="hero"
+  order.expedition.enemy.stamina=0
+  order.rng_state=100000
+  assert(expedition.attack(order,"torso","catch_breath"))
+  assert(order.expedition.turns.hero==1 and order.expedition.turns.enemy==1 and order.expedition.turns.next=="hero")
+  assert(order.expedition.combat_log.enemy_action=="catch_breath" and order.expedition.enemy.stamina==12)
+  assert(order.expedition.stamina==math.min(require("systems.stat_calculator").calculate(order.company.roster[1]).max_stamina,require("systems.stat_calculator").calculate(order.company.roster[1]).stamina_recovery*2+12))
+  local before_order=order.expedition.turns.hero
+  save.save=function()return false end
+  assert(not expedition.attack(order,"torso","catch_breath") and order.expedition.turns.hero==before_order)
+  save.save=function()return true end
   -- Extraction is transactional, does not complete objectives, and cannot
   -- silently discard pending loot or grant the same rewards twice.
   local extracted=profile()

@@ -794,7 +794,7 @@ render=function(self)
                 if e.objective=="recover_relics" then objective=L.t("ui.relics").." "..(e.relics or 0).."/2" end
                 if e.objective=="defeat_boss" and e.boss_defeated then objective=L.t("ui.boss_defeated") end
                 expedition_label(self,540,1638,objective,2.2)
-                expedition_label(self,540,1595,e.state=="combat" and (L.t("ui.stamina").." "..(e.stamina or st.max_stamina).."/"..st.max_stamina) or (L.t("ui.torch").." "..(e.torch or 100).."/100"),2.2)
+                expedition_label(self,540,1595,e.state=="combat" and (L.t("ui.your_turn").." "..expedition.hero_turn_number(e).." | "..L.t("ui.stamina").." "..(e.stamina or st.max_stamina).."/"..st.max_stamina) or (L.t("ui.torch").." "..(e.torch or 100).."/100"),2.2)
                 if not self.status_open then
                 local scene=scene_node(self,e)
                 expedition_label(self,260,458,L.t("ui.room").." "..e.room,2.3,460)
@@ -878,8 +878,10 @@ render=function(self)
                     end
                     if e.refused_action then expedition_label(self,540,475,L.t("ui.action_refused"),2.7,940) end
                     if e.combat_log then
-                        local result=e.combat_log.skill=="flee" and (L.t("ui.flee_failed").." | ") or ""
-                        expedition_label(self,540,397,result..L.t("ui.damage_dealt").." "..e.combat_log.damage.." | "..L.t("ui.damage_received").." "..e.combat_log.received,2.3)
+                        local result=e.combat_log.skill=="flee" and (L.t("ui.flee_failed").." | ") or e.combat_log.skill=="opening_enemy" and (L.t("surprise.hero_surprised").." | ") or ""
+                        local action=e.combat_log.enemy_action
+                        local outcome=action and action~="none" and (" | "..L.t("combat_outcome."..action)) or ""
+                        expedition_label(self,540,397,result..L.t("ui.damage_dealt").." "..e.combat_log.damage.." | "..L.t("ui.damage_received").." "..e.combat_log.received..outcome,2.3)
                     end
                     expedition_button(self,285,505,450,64,L.t("ui.pack"),function() self.combat_pack=not self.combat_pack;render(self) end)
                     expedition_button(self,795,505,450,64,L.t("ui.flee"),confirm_retreat)
