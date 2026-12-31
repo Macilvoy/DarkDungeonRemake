@@ -516,7 +516,7 @@ render=function(self)
                 render(self)
             end
             if e.state=="explore" or e.state=="combat" then
-                label(self,540,1620,c.name.." | "..L.t("ui.hp")..c.survival.health,1.5)
+                label(self,540,1620,c.name.." | "..L.t("ui.hp")..c.survival.health.." | "..L.t("ui.mind")..c.survival.mind,1.5)
                 box(self,540,1000,980,1050,vmath.vector4(.08,.07,.06,1))
                 for i=1,5 do
                     local w=950-i*150
@@ -524,14 +524,23 @@ render=function(self)
                     box(self,540,1000,w,h,vmath.vector4(.10-i*.012,.085-i*.01,.07-i*.008,1))
                 end
                 label(self,540,440,L.t("ui.room").." "..e.room,1.3)
+                if e.combat_log then label(self,540,390,L.t("ui.damage_dealt").." "..e.combat_log.damage.." | "..L.t("ui.damage_received").." "..e.combat_log.received,1.1) end
                 if e.state=="explore" then
                     button(self,540,1000,600,180,L.t("ui.advance"),function() act(expedition.advance(self.profile)) end)
                 else
                     box(self,540,1130,260,360,panel)
                     label(self,540,1130,L.t("ui.crypt_guardian"),1.4)
                     label(self,540,900,L.t("ui.hp")..e.enemy.health,1.4)
-                    button(self,540,245,900,90,L.t("ui.attack_head"),function() act(expedition.attack(self.profile,"head")) end)
-                    button(self,540,145,900,90,L.t("ui.attack_torso"),function() act(expedition.attack(self.profile,"torso")) end)
+                    self.combat_part=self.combat_part or "torso"
+                    button(self,540,650,900,80,L.t("ui.attack_"..self.combat_part),function()
+                        self.combat_part=self.combat_part=="torso" and "head" or "torso";render(self)
+                    end)
+                    for i,id in ipairs(c.skills or {}) do
+                        local skill=id
+                        button(self,i%2==1 and 280 or 800,255-math.floor((i-1)/2)*105,480,90,L.t("skill."..skill),function()
+                            act(expedition.attack(self.profile,self.combat_part,skill))
+                        end)
+                    end
                 end
             else
                 label(self,540,1300,L.t(e.state=="victory" and "ui.expedition_success" or "ui.adventurer_lost"),2)
