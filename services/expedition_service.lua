@@ -21,15 +21,17 @@ function M.character(p)
   if p.expedition and c.id==p.expedition.character_id then return c end
  end
 end
-function M.start(p,id)
+function M.start(p,id,rank)
  return change(p,function(d)
   if d.expedition then return false,"error.expedition_active" end
+  rank=math.floor(tonumber(rank) or 1)
+  if rank<1 or rank>math.min(7,d.company.rank_index or 1) then return false,"error.action_unavailable" end
   for _,c in ipairs(d.company.roster) do
    if c.id==id and c.alive and not c.busy and not c.recovery then
     c.busy=true
     d.expedition={character_id=id,room=0,state="explore",gold=0,loot=0,xp=0}
     local rng=random.new(d.rng_state)
-    d.expedition.layout=dungeon.generate(rng)
+    d.expedition.layout=dungeon.generate(rng,rank)
     d.expedition.node=d.expedition.layout.entrance
     d.rng_state=rng.get_state()
     d.statistics.expeditions_started=(d.statistics.expeditions_started or 0)+1
@@ -77,7 +79,7 @@ function M.advance(p)
   local tile=e.layout.nodes[next_id]
   if tile.kind=="exit" then finish(d,c,true)
   elseif tile.kind=="combat" then
-   e.state="combat";e.enemy={health=12+e.room*2,attack=5+e.room};e.combat_log=nil
+   e.state="combat";e.enemy={health=12+math.floor(e.room/3)+((e.layout.rank or 1)-1)*5,attack=5+math.floor(e.room/6)+((e.layout.rank or 1)-1)*2};e.combat_log=nil
   elseif tile.kind~="empty" then
    e.event=tile.kind;e.state="event"
   end
