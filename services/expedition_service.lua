@@ -70,9 +70,9 @@ function M.start(p,id,offer_id,provisions)
   for _,c in ipairs(d.company.roster) do
    if c.id==id and c.alive and not c.busy and not c.recovery then
     c.busy=true
-    d.expedition={character_id=id,room=0,state="explore",gold=0,loot=0,xp=0}
+    d.expedition={character_id=id,room=0,state="explore",gold=0,loot=0,xp=0,torch=100}
     d.expedition.supplies={}
-    for _,item in ipairs({"ration","bandage","antidote","healing_salve"}) do
+    for _,item in ipairs({"ration","bandage","antidote","healing_salve","torch"}) do
      local count=math.max(0,math.floor(tonumber((provisions or {})[item]) or 0))
      if count>((d.company.inventory or {})[item] or 0) then return false,"error.not_enough_supplies" end
      if count>0 then d.company.inventory[item]=d.company.inventory[item]-count;d.expedition.supplies[item]=count end
@@ -128,6 +128,8 @@ local function add_condition(c,category,id)
  if not has(c,category,id) then c[category]=c[category] or {};c[category][#c[category]+1]=id end
 end
 local function breakdown(c,rng)
+ if c.survival.mind==0 and not c.mind_broken then c.mind_broken=true;c.survival.stress=100 end
+ if c.survival.mind>0 then c.mind_broken=nil end
  if c.survival.stress>=100 then
   local pool={}
   for _,id in ipairs({"paranoia","hopelessness","irrationality","masochism"}) do
@@ -246,7 +248,8 @@ function M.use_supply(p,id)
    for i,v in ipairs(c.injuries or {}) do if v==condition then table.remove(c.injuries,i);return true end end
    return false
   end
-  if id=="ration" and c.survival.hunger>0 then c.survival.hunger=math.max(0,c.survival.hunger-35)
+  if id=="torch" and (e.torch or 100)<100 then e.torch=math.min(100,(e.torch or 100)+25)
+  elseif id=="ration" and c.survival.hunger>0 then c.survival.hunger=math.max(0,c.survival.hunger-35)
   elseif id=="bandage" and remove("bleeding") then
   elseif id=="antidote" and remove("poisoned") then
   elseif id=="healing_salve" and c.survival.health<stats.calculate(c).max_health then
@@ -256,16 +259,24 @@ function M.use_supply(p,id)
   return true
  end)
 end
-function M.advance(p)
+function M.extinguish(p)
+ return change(p,function(d)
+  local e=d.expedition;if not e or e.state~="explore" then return false,"error.action_unavailable" end
+  e.torch=0;return true
+ end)
+end
+function M.advance(p,approach)
  return change(p,function(d)
   local e=d.expedition
   local c=M.character(d)
   if not e or not c or e.state~="explore" then return false,"error.action_unavailable" end
   local rng=random.new(d.rng_state)
   e.room=e.room+1
+  e.torch=math.max(0,(e.torch or 100)-6)
+  local light=e.torch==0 and 5 or 4-math.floor((e.torch-1)/25)
   e.event_result=nil;e.loot_notice=nil;e.pending_loot=nil
   c.survival.hunger=math.min(100,c.survival.hunger+3)
-  c.survival.stress=math.min(100,c.survival.stress+2*(stats.calculate(c).stress_gain or 1)*(stats.calculate(c).narrow_passage_stress or 1))
+  c.survival.stress=math.min(100,c.survival.stress+2*({1,1.1,1.25,1.5,2})[light]*(stats.calculate(c).stress_gain or 1)*(stats.calculate(c).narrow_passage_stress or 1))
   if not tick(d,c,rng) then d.rng_state=rng.get_state();return true end
   if not e.layout then
    e.layout=dungeon.generate(rng);e.node=e.layout.entrance
@@ -284,6 +295,19 @@ function M.advance(p)
    if tile.kind=="boss" then e.enemy.boss=true;e.enemy.id="boss_"..(e.biome or "crypt");e.enemy.health=e.enemy.health*2;e.enemy.attack=e.enemy.attack+3 end
    e.enemy.max_health=e.enemy.health;e.cooldowns={}
    anatomy(e.enemy,rng,e.layout and e.layout.rank or 1)
+   local st=stats.calculate(c)
+   local hero=({25,20,15,10,5})[light]+st.attributes.perception-10+(approach=="sneak" and 12 or 0)
+   local foe=({5,10,20,35,50})[light]+10-st.attributes.perception
+   local roll=rng.integer(1,100)
+   e.surprise=roll<=hero and "enemy_surprised" or roll<=hero+foe and "hero_surprised" or "normal"
+   e.stamina=math.floor(st.max_stamina*(e.surprise=="enemy_surprised" and 1 or e.surprise=="hero_surprised" and .25 or .65))
+   e.enemy.max_stamina=50;e.enemy.stamina=math.floor(50*(e.surprise=="hero_surprised" and 1 or e.surprise=="enemy_surprised" and .25 or .65))
+   if e.surprise=="hero_surprised" then
+    local hit=math.max(1,e.enemy.attack-math.floor(st.defense/2))
+    c.survival.health=math.max(0,c.survival.health-hit)
+    e.enemy.stamina=e.enemy.stamina-12;e.enemy.turn=1
+    if c.survival.health==0 then finish(d,c,false) end
+   end
   elseif tile.kind~="empty" then
    e.event=tile.kind;e.state="event"
   end
@@ -310,7 +334,7 @@ function M.choose(p,choice)
    if e.gold<10 then return false,"error.not_enough_gold" end
    if M.load(e)>=M.capacity then return false,"error.pack_full" end
    e.gold=e.gold-10;e.supplies=e.supplies or {}
-   local id=rng.choice({"ration","bandage","antidote","healing_salve"})
+   local id=rng.choice({"ration","bandage","antidote","healing_salve","torch"})
    e.supplies[id]=(e.supplies[id] or 0)+1;e.loot_notice=id;e.event_result="traded"
   elseif e.event=="stranger" and choice=="help" then
    if (e.supplies or {}).ration and e.supplies.ration>0 then
@@ -380,6 +404,12 @@ local abilities={
  stab={power=1,accuracy=.15},evade={evade=.75},poison_strike={power=.8,poison=3},ambush={power=1.7},
  arcane_bolt={power=1,magic=true,mind=3},meditate={restore=10},fireball={power=1.7,magic=true,mind=8},ward={guard=.8,mind=4}
 }
+local stamina_costs={slash=12,guard=6,shield_bash=20,cleave=32,stab=10,evade=8,poison_strike=20,ambush=30,arcane_bolt=10,meditate=0,fireball=25,ward=10,catch_breath=0}
+function M.stamina_cost(c,skill)
+ local st=stats.calculate(c)
+ return math.max(0,math.ceil((stamina_costs[skill] or 0)*(1-st.stamina_efficiency/100)/(1+((c.skill_levels or {})[skill] or 1)*.05-.05)))
+end
+abilities.catch_breath={}
 function M.attack(p,part,skill)
  return change(p,function(d)
   local e=d.expedition
@@ -387,11 +417,16 @@ function M.attack(p,part,skill)
   if not e or not c or e.state~="combat" then return false,"error.action_unavailable" end
   local body=anatomy(e.enemy)
   if not body[part] or body[part]<=0 then return false,"error.action_unavailable" end
-  local known=false
+  local known=skill=="catch_breath"
   for _,id in ipairs(c.skills or {}) do if id==skill then known=true end end
   local ability=abilities[skill]
   if not known or not ability then return false,"error.action_unavailable" end
   if M.cooldown(e,skill)>0 then return false,"error.skill_cooldown" end
+  local initial=stats.calculate(c)
+  e.stamina=e.stamina or initial.max_stamina
+  local stamina_cost=M.stamina_cost(c,skill)
+  if e.stamina<stamina_cost then return false,"error.not_enough_stamina" end
+  e.stamina=e.stamina-stamina_cost
   local cost=ability.mind or 0
   if c.survival.mind<cost then return false,"error.not_enough_mind" end
   local rng=random.new(d.rng_state)
@@ -428,12 +463,16 @@ function M.attack(p,part,skill)
   end
   e.enemy.health=e.enemy.health-damage
   local received=0
+  e.enemy.stamina=e.enemy.stamina or 50
+  local enemy_cost=(intent=="crush" or intent=="frenzy") and 24 or 12
+  local can_attack=e.enemy.stamina>=enemy_cost
+  if can_attack and not stunned then e.enemy.stamina=e.enemy.stamina-enemy_cost end
   if e.enemy.health<=0 then
    if e.enemy.boss or rng.chance(.35) then drop(e,rng,e.enemy.boss) end
    if e.enemy.boss then e.boss_defeated=true;e.gold=e.gold+35;e.xp=e.xp+50 end
    e.state="explore";e.enemy=nil;e.cooldowns={};e.gold=e.gold+12;e.xp=e.xp+25
    d.statistics.enemies_killed=(d.statistics.enemies_killed or 0)+1
-  elseif not stunned and not rng.chance(math.min(.95,s.dodge/100+(ability.evade or 0))) then
+  elseif can_attack and not stunned and not rng.chance(math.min(.95,s.dodge/100+(ability.evade or 0))) then
    enemy_action=intent
    local multiplier=intent=="crush" and 1.6 or intent=="frenzy" and 1.8 or intent=="spores" and .7 or 1
    if intent=="spores" and not rng.chance(s.poison_resistance/100) then add_condition(c,"injuries","poisoned") end
@@ -460,7 +499,11 @@ function M.attack(p,part,skill)
    if c.survival.health==0 then finish(d,c,false) end
   end
   if c.alive then breakdown(c,rng) end
-  if e.enemy then e.enemy.turn=(e.enemy.turn or 0)+1 end
+  if e.enemy then
+   e.enemy.turn=(e.enemy.turn or 0)+1
+   e.enemy.stamina=math.min(e.enemy.max_stamina or 50,e.enemy.stamina+12)
+   e.stamina=math.min(s.max_stamina,e.stamina+s.stamina_recovery*2+(skill=="catch_breath" and 12 or 0))
+  end
   e.combat_log={skill=skill,damage=damage,received=received,enemy_action=enemy_action}
   d.rng_state=rng.get_state()
   return true
