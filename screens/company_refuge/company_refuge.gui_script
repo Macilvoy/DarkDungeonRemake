@@ -28,6 +28,13 @@ local function shop_items(self,shop)
     table.sort(ids)
     return ids
 end
+local function living_roster(self)
+    local result={}
+    for _,c in ipairs(self.profile.company.roster) do
+        if c.alive then result[#result+1]=c end
+    end
+    return result
+end
 local function selected(self)
     for _, c in ipairs(self.profile.company.roster) do
         if c.id == self.profile.company.selected_character_id and c.alive and not c.busy and not c.recovery then return c end
@@ -180,7 +187,7 @@ render=function(self)
             button(self,x,y,470,165,L.building(target),function() self.building=target;page(self,"building") end)
         end
     elseif self.page=="roster" then
-        local roster=self.profile.company.roster
+        local roster=living_roster(self)
         self.index=math.max(1,math.min(self.index,#roster))
         local c=roster[self.index]
         if c then
@@ -198,7 +205,7 @@ render=function(self)
             end
         else label(self,540,950,L.t("ui.no_recruited_adventurers")) end
     elseif self.page=="hero" then
-        local c=self.profile.company.roster[self.index]
+        local c=living_roster(self)[self.index]
         if c then
             local st=stats.calculate(c)
             label(self,540,1630,c.name.." | "..L.content(classes.definitions[c.class].name).." | Lv "..c.level,1.6)
@@ -427,6 +434,17 @@ render=function(self)
                     end
                 end
             end
+        elseif self.building=="Graveyard" then
+            local fallen=self.profile.company.memorial or {}
+            self.memorial_index=math.max(1,math.min(self.memorial_index or 1,#fallen))
+            local c=fallen[self.memorial_index]
+            if c then
+                label(self,540,1350,c.name,2)
+                label(self,540,1240,L.content(classes.definitions[c.class].name).." | Lv "..c.level,1.5)
+                button(self,540,950,850,90,self.memorial_index.."/"..#fallen,function()
+                    self.memorial_index=self.memorial_index%#fallen+1;render(self)
+                end)
+            else label(self,540,950,L.t("ui.no_fallen"),1.5) end
         elseif self.building=="Town Hall" then
             local rank=company.rank(self.profile)
             local next_rank=rules.ranks[(self.profile.company.rank_index or 1)+1]
@@ -595,7 +613,7 @@ function on_input(self,id,a)
         if math.abs(dy)>=carousel.threshold and math.abs(dy)>math.abs(dx) then
             if self.slide_group then carousel.move(self.slide_group,vmath.vector3(),0) end
             if self.page=="hub" then page(self,dy>0 and "roster" or "town")
-            elseif self.page=="roster" and dy<0 and self.profile.company.roster[self.index] then self.hero_tab=1;self.hero_slot=1;self.hero_item=1;page(self,"hero")
+            elseif self.page=="roster" and dy<0 and living_roster(self)[self.index] then self.hero_tab=1;self.hero_slot=1;self.hero_item=1;page(self,"hero")
             elseif dy>0 and self.page~="expedition" then page(self,self.page=="building" and (self.building_parent or "town") or "hub") end
             return true
         end
@@ -605,7 +623,7 @@ function on_input(self,id,a)
         end
         if self.drag_card and direction then
             local key=self.page=="roster" and "index" or (recovery_rules[self.building] and "recovery_index" or "recruit_index")
-            local count=key=="recruit_index" and #(self.profile.company.recruit_candidates or {}) or (key=="recovery_index" and #recovery_candidates(self) or #self.profile.company.roster)
+            local count=key=="recruit_index" and #(self.profile.company.recruit_candidates or {}) or (key=="recovery_index" and #recovery_candidates(self) or #living_roster(self))
             if slide(self,direction,count,key) then return true end
         end
         if self.slide_group then carousel.move(self.slide_group,vmath.vector3(),0) end
@@ -616,7 +634,7 @@ function on_input(self,id,a)
             elseif self.page=="building" and recovery_rules[self.building] then
                 slide(self,direction,#recovery_candidates(self),"recovery_index")
             elseif self.page=="roster" then
-                local count=#self.profile.company.roster
+                local count=#living_roster(self)
                 if count>1 then slide(self,direction,count,"index") end
             end
         elseif math.abs(dx)<35 and math.abs(dy)<35 then
