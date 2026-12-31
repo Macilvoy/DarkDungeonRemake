@@ -83,6 +83,38 @@ local function finish(d,c,won)
  end
  e.state=won and "victory" or "death"
 end
+local function has(c,category,id)
+ for _,v in ipairs(c[category] or {}) do if v==id then return true end end
+ return false
+end
+local function add_condition(c,category,id)
+ if not has(c,category,id) then c[category]=c[category] or {};c[category][#c[category]+1]=id end
+end
+local function breakdown(c,rng)
+ if c.survival.stress>=100 then
+  local pool={}
+  for _,id in ipairs({"paranoia","hopelessness","irrationality","masochism"}) do
+   if not has(c,"afflictions",id) then pool[#pool+1]=id end
+  end
+  if #pool>0 then add_condition(c,"afflictions",rng.choice(pool)) end
+  c.survival.stress=65
+  c.survival.mind=math.max(0,c.survival.mind-10)
+ end
+end
+local function tick(d,c,rng)
+ local damage=0
+ if has(c,"injuries","bleeding") then damage=damage+1 end
+ if has(c,"injuries","poisoned") then damage=damage+1;c.survival.mind=math.max(0,c.survival.mind-1) end
+ if has(c,"injuries","bleeding") and rng.chance(.02) then add_condition(c,"injuries","infection") end
+ c.survival.health=math.max(0,c.survival.health-damage)
+ breakdown(c,rng)
+ if c.survival.health==0 then
+  finish(d,c,false)
+  d.company.memorial[#d.company.memorial].cause=has(c,"injuries","bleeding") and "bleeding" or "poisoned"
+  return false
+ end
+ return true
+end
 local parts={"head","torso","left_arm","right_arm","left_leg","right_leg"}
 local function anatomy(enemy,rng,rank)
  if enemy.parts then return enemy.parts end
@@ -145,6 +177,7 @@ function M.advance(p)
   e.event_result=nil
   c.survival.hunger=math.min(100,c.survival.hunger+3)
   c.survival.stress=math.min(100,c.survival.stress+2*(stats.calculate(c).stress_gain or 1)*(stats.calculate(c).narrow_passage_stress or 1))
+  if not tick(d,c,rng) then d.rng_state=rng.get_state();return true end
   if not e.layout then
    e.layout=dungeon.generate(rng);e.node=e.layout.entrance
   end
@@ -190,7 +223,7 @@ function M.choose(p,choice)
    else
     local biome=e.biome or "crypt"
     c.survival.health=math.max(0,c.survival.health-(biome=="caverns" and 12 or 8))
-    if biome=="sewers" then c.survival.stress=math.min(100,c.survival.stress+12) end
+    if biome=="sewers" then c.survival.stress=math.min(100,c.survival.stress+12);if not rng.chance(st.poison_resistance/100) then add_condition(c,"injuries","poisoned") end end
     if biome=="woods" then c.survival.hunger=math.min(100,c.survival.hunger+8) end
     c.injuries=c.injuries or {}
     local found=false
@@ -208,6 +241,7 @@ function M.choose(p,choice)
     e.event_result="blessing"
    else c.survival.stress=math.min(100,c.survival.stress+15);e.event_result="fright" end
   end
+  breakdown(c,rng)
   e.event=nil;e.state="explore"
   if c.survival.health<=0 then finish(d,c,false);d.company.memorial[#d.company.memorial].cause=biomes.biomes[e.biome or "crypt"].hazard end
   d.rng_state=rng.get_state()
@@ -232,8 +266,9 @@ function M.attack(p,part,skill)
   if not known or not ability then return false,"error.action_unavailable" end
   local cost=ability.mind or 0
   if c.survival.mind<cost then return false,"error.not_enough_mind" end
-  c.survival.mind=c.survival.mind-cost
   local rng=random.new(d.rng_state)
+  if not tick(d,c,rng) then d.rng_state=rng.get_state();return true end
+  c.survival.mind=math.max(0,c.survival.mind-cost)
   local s=stats.calculate(c)
   local level=(c.skill_levels or {})[skill] or 1
   local scale=1+(level-1)*.25
@@ -272,8 +307,9 @@ function M.attack(p,part,skill)
    received=math.max(1,math.floor((e.enemy.attack*multiplier*(1-(penalties(e.enemy)))-math.floor(s.defense/2))*(1-(ability.guard or 0))))
    if intent=="terror" then c.survival.stress=math.min(100,c.survival.stress+math.ceil(12*(1-s.fear_resistance/100))) end
    if intent=="drain" then c.survival.mind=math.max(0,c.survival.mind-6) end
-   if intent=="venom" and not rng.chance(s.poison_resistance/100) then c.survival.stress=math.min(100,c.survival.stress+5);received=received+3 end
+   if intent=="venom" and not rng.chance(s.poison_resistance/100) then c.survival.stress=math.min(100,c.survival.stress+5);received=received+3;add_condition(c,"injuries","poisoned") end
    c.survival.health=math.max(0,c.survival.health-received)
+   if intent=="crush" and not rng.chance(s.bleed_resistance/100) then add_condition(c,"injuries","bleeding") end
    local struck=rng.choice(parts)
    local limb=c.body_parts and c.body_parts[struck]
    if limb and not limb.missing then
@@ -288,6 +324,7 @@ function M.attack(p,part,skill)
    end
    if c.survival.health==0 then finish(d,c,false) end
   end
+  if c.alive then breakdown(c,rng) end
   if e.enemy then e.enemy.turn=(e.enemy.turn or 0)+1 end
   e.combat_log={skill=skill,damage=damage,received=received,enemy_action=enemy_action}
   d.rng_state=rng.get_state()
