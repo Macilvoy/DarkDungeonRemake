@@ -447,6 +447,19 @@ function M.advance(p)
   if not e or not c or e.state~="explore" then return false,"error.action_unavailable" end
   if e.pending_loot then return false,"error.resolve_pending_loot" end
   local rng=random.new(d.rng_state)
+  if not e.layout then
+   e.layout=dungeon.generate(rng);e.node=e.layout.entrance
+  end
+  local current=e.layout.nodes[e.node]
+  local next_id=e.next_node or current.next
+  if not next_id then return false,"error.action_unavailable" end
+  if e.layout.nodes[next_id].kind=="exit" then
+   if e.objective=="recover_relics" and (e.relics or 0)<2 or e.objective=="defeat_boss" and not e.boss_defeated then return false,"error.objective_incomplete" end
+   e.node=next_id;e.next_node=nil;e.room=e.room+1
+   d.rng_state=rng.get_state()
+   finish(d,c,true)
+   return true
+  end
   e.room=e.room+1
   e.torch=math.max(0,(e.torch or 100)-6)
   local light=e.torch==0 and 5 or 4-math.floor((e.torch-1)/25)
@@ -454,12 +467,7 @@ function M.advance(p)
   c.survival.hunger=math.min(100,c.survival.hunger+3)
   c.survival.stress=math.min(100,c.survival.stress+2*({1,1.1,1.25,1.5,2})[light]*(stats.calculate(c).stress_gain or 1)*(stats.calculate(c).narrow_passage_stress or 1))
   if not tick(d,c,rng) then d.rng_state=rng.get_state();return true end
-  if not e.layout then
-   e.layout=dungeon.generate(rng);e.node=e.layout.entrance
-  end
-  local current=e.layout.nodes[e.node]
-  local next_id=e.next_node or current.next
-  if not next_id then return false,"error.action_unavailable" end
+
   e.next_node=nil;e.node=next_id
   -- Repeated exposure along a straight corridor can escalate awareness.
   local look=e.layout.nodes[next_id]
@@ -479,11 +487,7 @@ function M.advance(p)
    look=ahead
   end
   local tile=e.layout.nodes[next_id]
-  if tile.kind=="exit" then
-   if e.objective=="recover_relics" and (e.relics or 0)<2 or e.objective=="defeat_boss" and not e.boss_defeated then return false,"error.objective_incomplete" end
-   d.rng_state=rng.get_state()
-   finish(d,c,true)
-  elseif tile.kind=="combat" or tile.kind=="boss" then
+  if tile.kind=="combat" or tile.kind=="boss" then
    e.state="combat";local biome=biomes.biomes[e.biome or "crypt"];e.enemy={id=tile.enemy_id or rng.choice(enemies.families[e.biome or "crypt"]),health=12+math.floor(e.room/3)+((e.layout.rank or 1)-1)*5+biome.health,attack=5+math.floor(e.room/6)+((e.layout.rank or 1)-1)*2+biome.attack};e.combat_log=nil;e.refused_action=nil
    if tile.kind=="boss" then e.enemy.boss=true;e.enemy.id="boss_"..(e.biome or "crypt");e.enemy.health=e.enemy.health*2;e.enemy.attack=e.enemy.attack+3 end
    e.enemy.max_health=e.enemy.health;e.cooldowns={}
