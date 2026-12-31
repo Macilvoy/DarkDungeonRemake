@@ -195,7 +195,7 @@ function M.run()
     assert(ambushed.expedition.health_notice=="critical")
     assert(ambushed.expedition.turns.next=="hero" and ambushed.expedition.turns.hero==0 and ambushed.expedition.turns.enemy==1)
     assert(ambushed.expedition.combat_log.skill=="opening_enemy" and ambushed.expedition.enemy.turn==1)
-    assert(ambushed.expedition.enemy.stamina==44)
+    assert(ambushed.expedition.enemy.stamina==40)
     saw_surprise=true;break
    end
   end
@@ -232,7 +232,7 @@ function M.run()
   assert(expedition.attack(order,"torso","catch_breath"))
   assert(order.expedition.turns.hero==1 and order.expedition.turns.enemy==1 and order.expedition.turns.next=="hero")
   assert(order.expedition.combat_log.enemy_action=="catch_breath" and order.expedition.enemy.stamina==12)
-  assert(order.expedition.stamina==math.min(require("systems.stat_calculator").calculate(order.company.roster[1]).max_stamina,require("systems.stat_calculator").calculate(order.company.roster[1]).stamina_recovery*2+12))
+  assert(order.expedition.stamina==math.min(require("systems.stat_calculator").calculate(order.company.roster[1]).max_stamina,require("systems.stat_calculator").calculate(order.company.roster[1]).stamina_recovery+8))
   local before_order=order.expedition.turns.hero
   save.save=function()return false end
   assert(not expedition.attack(order,"torso","catch_breath") and order.expedition.turns.hero==before_order)
@@ -333,7 +333,7 @@ function M.run()
   hero=q.company.roster[1]
   assert(q.expedition.refused_action and q.expedition.combat_log.skill=="hesitate")
   assert(q.expedition.enemy.turn==1 and q.expedition.enemy.health==1000)
-  assert(q.expedition.stamina==math.min(stats.calculate(hero).max_stamina,40+stats.calculate(hero).stamina_recovery*2))
+  assert(q.expedition.stamina==math.min(stats.calculate(hero).max_stamina,40+stats.calculate(hero).stamina_recovery))
   -- Spending the last Mind on a valid skill executes it; it is not a refusal.
   q=combat();hero=q.company.roster[1];hero.skills={"arcane_bolt"};hero.survival.mind=3
   q.rng_state=10000;q.expedition.stamina=40
