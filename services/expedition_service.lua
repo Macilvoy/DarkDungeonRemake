@@ -462,6 +462,7 @@ function M.attack(p,part,skill)
   c.survival.mind=math.max(0,c.survival.mind-cost)
   if skill~="catch_breath" and c.survival.mind==0 and rng.chance(.25) then
    e.stamina=math.min(initial.max_stamina,e.stamina+stamina_cost)
+   c.survival.mind=math.min(initial.max_mind,c.survival.mind+cost)
    skill="catch_breath";ability=abilities.catch_breath
    e.refused_action=true
   else e.refused_action=nil end
