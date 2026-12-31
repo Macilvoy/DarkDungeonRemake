@@ -1,5 +1,9 @@
 # Dark Dungeon Remake — engineering handoff
 
+## Automatic stealth correction (2027-01-01)
+User rejects separate Advance/Sneak movement modes. Remove Sneak button and manual sneak selection; ordinary scene tap/Advance automatically resolves stealth on approaching an enemy. Success is probabilistic and depends on hero stats, upgrades/skills, equipment, conditions and torch state. Zero torch makes hero surprise impossible; full torch permits but never guarantees success. Failed stealth can yield normal combat or enemy ambush. Proposed torch multipliers by descending tiers: 1,.75,.5,.25,0; exact balance provisional. Preserve surprise stamina/initiative outcomes and transactional RNG. Update GUI, service, tests and localization together. Supersedes earlier manual sneak design.
+
+
 ## Scope correction and next gameplay priorities (2027-01-01)
 User explicitly requires forward-only dungeon design: no backtracking. Branch choices are irreversible; all routes must preserve objective feasibility. Retreat uses extraction, not retracing. Different room shapes/sizes are optional, not an overhaul requirement. This supersedes earlier backtracking and room-variation backlog entries.
 Prioritize multiple enemies, party initiative, temporary buffs/debuffs, weapon-specific abilities, equipment/anatomy restrictions, enemy weaknesses/resistances, advanced AI and morale. Normalize stamina recovery for combatant count.
