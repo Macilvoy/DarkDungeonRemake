@@ -6,3 +6,6 @@ Stamina is encounter-local. Endurance drives capacity and recovery; agility, equ
 
 ## Provisional retreat and action availability
 Solo combat escape spends base 16 stamina (normal skill efficiency applies) and uses the normal action/response loop. Base success probability is clamped to 15–85%, starting at 35% plus 2.5 percentage points per derived speed, adjusted by enemy dodge, damaged legs/wings and boss status. Failed escape consumes the turn; success ends the expedition without enemy-kill credit. The shown chance precedes status ticks or mental refusal. Ordinary skills have no cooldown; old saved entries are ignored. An action that lacks stamina, Mind or the required arm is disabled and rejected by simulation.
+
+## Provisional critical health
+The first damaging event that reduces HP to zero enters critical state instead of killing the hero. A further positive-damage event while at zero rolls derived death resistance, capped at 95%; failure is permanent death. Healing above zero resets the protection. Simultaneous periodic damage counts as one event, while an enemy attack or event damage is separate. A critical adventurer can act and retreat, but remains at risk. HP and alive state are already saved; critical state is derived without extra schema fields. The cap and lack of extra critical stat penalties are provisional, pending playtesting.

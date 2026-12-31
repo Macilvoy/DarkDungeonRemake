@@ -118,6 +118,11 @@ local function expedition_button(self,x,y,w,h,value,fn)
     if fn then self.buttons[#self.buttons+1]={node=n,fn=fn}
     elseif caption then gui.set_color(caption,vmath.vector4(.52,.47,.41,1)) end
 end
+local function health_label(c,maximum)
+    local value=L.t("ui.hp")..c.survival.health.."/"..maximum
+    if expedition.is_critical(c) then value=L.t("ui.critical").." | "..value end
+    return value
+end
 local function expedition_meter(self,x,y,w,value,maximum,color)
     box(self,x,y,w,13,vmath.vector4(.18,.15,.12,1))
     local filled=w*math.max(0,math.min(1,value/math.max(1,maximum)))
@@ -235,7 +240,7 @@ local function character(self,c,show_conditions)
     local first=#self.nodes+1
     local s=stats.calculate(c)
     fitted_label(self,540,1550,c.name.."  |  "..L.content(classes.definitions[c.class].name)..L.t("ui.lv")..c.level,3.0,960)
-    fitted_label(self,540,1460,L.t("ui.hp")..c.survival.health.."/"..s.max_health..L.t("ui.mind")..c.survival.mind.."/"..s.max_mind,2.4,960)
+    fitted_label(self,540,1460,health_label(c,s.max_health)..L.t("ui.mind")..c.survival.mind.."/"..s.max_mind,2.4,960)
     if c.recovery then fitted_label(self,540,1620,L.building(c.recovery.building)..L.t("ui.recovering"),2.2,960) end
     fitted_label(self,540,1390,L.t("ui.stress")..c.survival.stress..L.t("ui.hunger")..c.survival.hunger,2.4,960)
     fitted_label(self,540,1320,L.t("ui.atk")..s.attack..L.t("ui.def")..s.defense..L.t("ui.spd")..s.speed,2.4,960)
@@ -282,7 +287,7 @@ render=function(self)
         local st=c and stats.calculate(c)
         if c then
             fitted_label(self,540,1665,c.name.."  |  "..L.content(classes.definitions[c.class].name)..L.t("ui.lv")..c.level,2.8,960)
-            fitted_label(self,280,1595,L.t("ui.hp")..c.survival.health.."/"..st.max_health,2.3,450)
+            fitted_label(self,280,1595,health_label(c,st.max_health),2.3,450)
             fitted_label(self,800,1595,L.t("ui.mind")..c.survival.mind.."/"..st.max_mind,2.3,450)
             expedition_meter(self,280,1565,440,c.survival.health,st.max_health,vmath.vector4(.60,.20,.16,1))
             expedition_meter(self,800,1565,440,c.survival.mind,st.max_mind,vmath.vector4(.25,.48,.60,1))
@@ -363,7 +368,7 @@ render=function(self)
                 button(self,140+(i-1)*265,1510,250,80,L.t(key)..(self.hero_tab==i and " *" or ""),function() self.hero_tab=tab;self.hero_slot=nil;render(self) end)
             end
             if self.hero_tab==1 then
-                label(self,540,1390,L.t("ui.hp")..c.survival.health.."/"..st.max_health.." | "..L.t("ui.mind")..c.survival.mind.."/"..st.max_mind,1.4)
+                label(self,540,1390,health_label(c,st.max_health).." | "..L.t("ui.mind")..c.survival.mind.."/"..st.max_mind,1.4)
                 label(self,540,1320,L.t("ui.stress")..c.survival.stress..L.t("ui.hunger")..c.survival.hunger,1.4)
                 label(self,540,1250,L.t("ui.unrealized_xp")..c.experience.."/"..progression.required(c.level),1.4)
                 local keys={}
@@ -781,7 +786,7 @@ render=function(self)
                     expedition_button(self,830,650,250,80,">",function() self.status_page=math.min(pages,self.status_page+1);render(self) end)
                     expedition_button(self,540,500,940,90,L.t("ui.close_status"),function() self.status_open=false;render(self) end)
                 end
-                expedition_label(self,285,1718,L.t("ui.hp")..c.survival.health.."/"..st.max_health,2.5,460)
+                expedition_label(self,285,1718,health_label(c,st.max_health),2.5,460)
                 expedition_label(self,795,1718,L.t("ui.mind")..c.survival.mind.."/"..st.max_mind,2.5,460)
                 expedition_meter(self,285,1680,450,c.survival.health,st.max_health,vmath.vector4(.60,.20,.16,1))
                 expedition_meter(self,795,1680,450,c.survival.mind,st.max_mind,vmath.vector4(.25,.48,.60,1))
@@ -918,6 +923,7 @@ render=function(self)
                     end
                 end
                 local losses={}
+                if e.health_notice then losses[#losses+1]=L.t("health_notice."..e.health_notice) end
                 for _,effect in ipairs(e.status_damage or {}) do
                     losses[#losses+1]=L.t("content."..effect.id).." -"..effect.hp.." HP"..(effect.mind>0 and (" / -"..effect.mind.." Mind") or "")
                 end
@@ -942,6 +948,7 @@ render=function(self)
             else
                 expedition_label(self,540,1530,L.t(e.state=="victory" and "ui.expedition_success" or e.state=="retreat" and "ui.expedition_retreated" or "ui.adventurer_lost"),3.5)
                 expedition_label(self,540,1430,c.name,2.8)
+                if expedition.is_critical(c) then expedition_label(self,540,1365,L.t("ui.critical"),2.7) end
                 if e.state=="victory" or e.state=="retreat" then
                     expedition_label(self,540,1260,L.t("ui.gold").." "..(e.reward_gold or (e.gold+20)),3.1)
                     expedition_label(self,540,1160,L.t("ui.unrealized_xp")..(e.reward_xp or (e.xp+40)),2.8)

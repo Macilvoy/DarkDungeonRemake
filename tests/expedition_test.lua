@@ -67,8 +67,34 @@ function M.run()
   assert(expedition.start(p,"hero",1,{ration=2}))
   p.company.roster[1].survival.health=1
   p.company.roster[1].injuries={"bleeding"}
+  p.expedition.layout={rank=1,nodes={a={next="b"},b={kind="empty",next="c"},c={kind="empty",next="d"},d={kind="empty",next="e"},e={kind="empty",next="f"},f={kind="empty"}}}
+  p.expedition.node="a";p.rng_state=10000
+  -- First damage to zero enters critical state and remains alive.
   assert(expedition.advance(p))
-  assert(p.expedition.state=="death")
+  assert(p.expedition.state=="explore" and expedition.is_critical(p.company.roster[1]))
+  assert(p.expedition.health_notice=="critical" and not p.statistics.characters_lost)
+  -- A later damaging tick uses the death resistance stat.
+  p.rng_state=30000
+  assert(expedition.advance(p) and p.expedition.health_notice=="deathblow_survived")
+  assert(expedition.is_critical(p.company.roster[1]))
+  -- Zero HP by itself is not fatal; non-damaging movement can continue.
+  p.company.roster[1].injuries={}
+  assert(expedition.advance(p) and p.expedition.state=="explore")
+  p.expedition.supplies.healing_salve=1
+  assert(expedition.use_supply(p,"healing_salve") and not expedition.is_critical(p.company.roster[1]))
+  assert(p.company.roster[1].survival.health>0 and not p.expedition.health_notice)
+  -- A new drop to zero restarts the protection. Subsequent failed resistance
+  -- is transactional and still produces exactly one memorial record.
+  p.company.roster[1].survival.health=1
+  p.company.roster[1].injuries={"bleeding"};p.rng_state=10000
+  assert(expedition.advance(p) and p.expedition.health_notice=="critical")
+  p.rng_state=100000
+  save.save=function()return false end
+  assert(not expedition.advance(p) and expedition.is_critical(p.company.roster[1]))
+  assert(not p.statistics.characters_lost and p.rng_state==100000)
+  save.save=function()return true end
+  assert(expedition.advance(p))
+  assert(p.expedition.state=="death" and p.expedition.health_notice=="deathblow")
   assert(p.company.memorial[1].cause=="bleeding")
   assert(p.statistics.characters_lost==1)
   assert(expedition.close(p))
@@ -87,6 +113,58 @@ function M.run()
    q.expedition.stamina=0
    return q
   end
+  -- Combat enemy strikes use the same critical transition. Deterministic
+  -- high attack and zero agility force a hit for these checks.
+  local critical=combat()
+  local ch=critical.company.roster[1]
+  ch.survival.health=1;ch.attributes.agility=1
+  critical.expedition.enemy.attack=100
+  critical.rng_state=100000
+  assert(expedition.attack(critical,"torso","catch_breath"))
+  assert(critical.expedition.state=="combat" and expedition.is_critical(critical.company.roster[1]))
+  assert(critical.expedition.health_notice=="critical")
+  -- Poison, starvation, traps and locked doors must obey the same rule.
+  for _,event in ipairs({"trap","locked_door"}) do
+   local hazard=combat()
+   hazard.expedition.state="event";hazard.expedition.enemy=nil;hazard.expedition.event=event
+   hazard.company.roster[1].survival.health=1
+   hazard.rng_state=120000
+   assert(expedition.choose(hazard,event=="trap" and "disarm" or "force"))
+   assert(hazard.expedition.state=="explore" and expedition.is_critical(hazard.company.roster[1]))
+   hazard.expedition.state="event";hazard.expedition.event=event
+   hazard.rng_state=100000
+   assert(expedition.choose(hazard,event=="trap" and "disarm" or "force"))
+   assert(hazard.expedition.state=="death" and hazard.statistics.characters_lost==1)
+  end
+  local starved=combat()
+  starved.expedition.state="explore";starved.expedition.enemy=nil
+  starved.expedition.layout={rank=1,nodes={a={next="b"},b={kind="empty",next="c"},c={kind="empty"}}}
+  starved.expedition.node="a";starved.company.roster[1].survival.health=1
+  starved.company.roster[1].survival.hunger=100
+  starved.company.roster[1].injuries={"poisoned"}
+  starved.rng_state=100000
+  assert(expedition.advance(starved) and expedition.is_critical(starved.company.roster[1]))
+  assert(#starved.expedition.status_damage==2 and starved.expedition.health_notice=="critical")
+  starved.rng_state=120000
+  assert(expedition.advance(starved) and starved.expedition.state=="death")
+  -- A surprise strike on encounter entry is damage too, not an automatic
+  -- death when it first reduces the hero to zero.
+  local saw_surprise=false
+  for seed=1,100 do
+   local ambushed=profile()
+   assert(expedition.start(ambushed,"hero",1,{}))
+   ambushed.expedition.layout={rank=1,nodes={a={next="b"},b={kind="combat",enemy_id="crypt_guardian",awareness="alerted"}}}
+   ambushed.expedition.node="a";ambushed.expedition.torch=0
+   ambushed.company.roster[1].survival.health=1
+   ambushed.rng_state=seed*1000
+   assert(expedition.advance(ambushed))
+   if ambushed.expedition.surprise=="hero_surprised" then
+    assert(ambushed.expedition.state=="combat" and expedition.is_critical(ambushed.company.roster[1]))
+    assert(ambushed.expedition.health_notice=="critical")
+    saw_surprise=true;break
+   end
+  end
+  assert(saw_surprise)
   -- Extraction is transactional, does not complete objectives, and cannot
   -- silently discard pending loot or grant the same rewards twice.
   local extracted=profile()

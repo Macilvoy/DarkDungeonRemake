@@ -131,6 +131,31 @@ local function finish(d,c,won,retreated)
  end
  e.state=won and "victory" or retreated and "retreat" or "death"
 end
+-- A living hero at zero HP is critical. The state is derived from persisted
+-- HP and alive, so old saves need no migration or additional flag.
+function M.is_critical(c)
+ return c and c.alive and c.survival.health<=0 or false
+end
+local function hurt_hero(d,c,rng,amount,cause)
+ if amount<=0 then return c.alive end
+ local already_critical=M.is_critical(c)
+ c.survival.health=math.max(0,c.survival.health-amount)
+ if not M.is_critical(c) then return c.alive end
+ local e=d.expedition
+ if not already_critical then
+  e.health_notice="critical"
+  return true
+ end
+ -- Cap at 95% to prevent invulnerability even with stacked equipment.
+ if rng.chance(math.min(.95,stats.calculate(c).death_resistance/100)) then
+  e.health_notice="deathblow_survived"
+  return true
+ end
+ e.health_notice="deathblow"
+ finish(d,c,false)
+ if cause then d.company.memorial[#d.company.memorial].cause=cause end
+ return false
+end
 local function has(c,category,id)
  for _,v in ipairs(c[category] or {}) do if v==id then return true end end
  return false
@@ -156,6 +181,7 @@ local function breakdown(c,rng)
  end
 end
 local function tick(d,c,rng)
+ d.expedition.health_notice=nil
  local damage=0
  local effects={}
  local function hurt(id,amount,mind)
@@ -172,14 +198,10 @@ local function tick(d,c,rng)
  if has(c,"injuries","poisoned") then hurt("poisoned",1,math.min(1,c.survival.mind));c.survival.mind=math.max(0,c.survival.mind-1) end
  d.expedition.status_damage=effects
  if has(c,"injuries","bleeding") and rng.chance(.02) then add_condition(c,"injuries","infection") end
- c.survival.health=math.max(0,c.survival.health-damage)
  breakdown(c,rng)
- if c.survival.health==0 then
-  finish(d,c,false)
-  d.company.memorial[#d.company.memorial].cause=has(c,"injuries","bleeding") and "bleeding" or has(c,"injuries","poisoned") and "poisoned" or "starvation"
-  return false
- end
- return true
+ -- A simultaneous damage-over-time tick counts as one damaging event.
+ local cause=has(c,"injuries","bleeding") and "bleeding" or has(c,"injuries","poisoned") and "poisoned" or "starvation"
+ return hurt_hero(d,c,rng,damage,cause)
 end
 local parts={"head","torso","left_arm","right_arm","left_leg","right_leg"}
 local function anatomy(enemy,rng,rank)
@@ -289,7 +311,7 @@ function M.use_supply(p,id)
   local e=d.expedition;local c=M.character(d)
   if not e or not c or e.state~="explore" then return false,"error.action_unavailable" end
   local ok,err=apply_supply(e,c,id)
-  if ok then e.status_damage=nil end
+  if ok then e.status_damage=nil;e.health_notice=nil end
   return ok,err
  end)
 end
@@ -357,9 +379,8 @@ function M.advance(p,approach)
    e.enemy.max_stamina=50;e.enemy.stamina=math.floor(50*(e.surprise=="hero_surprised" and 1 or e.surprise=="enemy_surprised" and .25 or .65))
    if e.surprise=="hero_surprised" then
     local hit=math.max(1,e.enemy.attack-math.floor(st.defense/2))
-    c.survival.health=math.max(0,c.survival.health-hit)
     e.enemy.stamina=e.enemy.stamina-12;e.enemy.turn=1
-    if c.survival.health==0 then finish(d,c,false) end
+    hurt_hero(d,c,rng,hit,e.enemy.id)
    end
   elseif tile.kind~="empty" then
    e.event=tile.kind;e.state="event"
@@ -376,7 +397,7 @@ function M.choose(p,choice)
   if not e or not c or e.state~="event" or not choices[e.event] or not choices[e.event][choice] then return false,"error.action_unavailable" end
   local rng=random.new(d.rng_state)
   local st=stats.calculate(c)
-  e.event_result="safe"
+  e.event_result="safe";e.health_notice=nil
   if e.event=="camp" and choice=="rest" then
    c.survival.health=math.min(st.max_health,c.survival.health+6)
    c.survival.mind=math.min(st.max_mind,c.survival.mind+8)
@@ -407,7 +428,7 @@ function M.choose(p,choice)
    if rng.chance(math.min(.9,.25+st.attributes.strength*.04)) then
     e.gold=e.gold+12;drop(e,rng,false);e.event_result="treasure"
    else
-    c.survival.health=math.max(0,c.survival.health-5)
+    hurt_hero(d,c,rng,5,"locked_door")
     if not rng.chance(st.bleed_resistance/100) then add_condition(c,"injuries","bleeding") end
     e.event_result="injury"
    end
@@ -424,7 +445,7 @@ function M.choose(p,choice)
    if rng.chance(math.min(.9,.3+st.attributes.perception*.035)) then e.gold=e.gold+10;e.event_result="gold"
    else
     local biome=e.biome or "crypt"
-    c.survival.health=math.max(0,c.survival.health-(biome=="caverns" and 12 or 8))
+    hurt_hero(d,c,rng,biome=="caverns" and 12 or 8,biomes.biomes[biome].hazard)
     if biome=="sewers" then c.survival.stress=math.min(100,c.survival.stress+12);if not rng.chance(st.poison_resistance/100) then add_condition(c,"injuries","poisoned") end end
     if biome=="woods" then c.survival.hunger=math.min(100,c.survival.hunger+8) end
     c.injuries=c.injuries or {}
@@ -443,9 +464,8 @@ function M.choose(p,choice)
     e.event_result="blessing"
    else c.survival.stress=math.min(100,c.survival.stress+15);e.event_result="fright" end
   end
-  breakdown(c,rng)
-  e.event=nil;e.state="explore"
-  if c.survival.health<=0 then finish(d,c,false);d.company.memorial[#d.company.memorial].cause=choice=="force" and "locked_door" or biomes.biomes[e.biome or "crypt"].hazard end
+  if c.alive then breakdown(c,rng);e.state="explore" end
+  e.event=nil
   d.rng_state=rng.get_state()
   return true
  end)
@@ -586,7 +606,6 @@ function M.attack(p,part,skill)
    if intent=="terror" then c.survival.stress=math.min(100,c.survival.stress+math.ceil(12*(1-s.fear_resistance/100))) end
    if intent=="drain" then c.survival.mind=math.max(0,c.survival.mind-6) end
    if intent=="venom" and not rng.chance(s.poison_resistance/100) then c.survival.stress=math.min(100,c.survival.stress+5);received=received+3;add_condition(c,"injuries","poisoned") end
-   c.survival.health=math.max(0,c.survival.health-received)
    if intent=="crush" and not rng.chance(s.bleed_resistance/100) then add_condition(c,"injuries","bleeding") end
    local struck=rng.choice(parts)
    local limb=c.body_parts and c.body_parts[struck]
@@ -600,7 +619,7 @@ function M.attack(p,part,skill)
      if not found then c.injuries[#c.injuries+1]=injury end
     end
    end
-   if c.survival.health==0 then finish(d,c,false) end
+   hurt_hero(d,c,rng,received,e.enemy.id)
   end
   if c.alive then breakdown(c,rng) end
   if e.enemy then
