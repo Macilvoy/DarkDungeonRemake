@@ -1,4 +1,5 @@
 local expedition=require("services.expedition_service")
+local dungeon_view=require("systems.dungeon_view")
 local inventory=require("services.inventory_service")
 local items=require("data.items")
 local L=require("systems.localization")
@@ -71,6 +72,37 @@ local function button(self,x,y,w,h,value,fn)
     label(self,x,y,value,1.4)
     self.buttons[#self.buttons+1]={node=n,fn=fn}
 end
+-- Fit the existing fixed-width font to the mobile expedition layout.
+local function expedition_label(self,x,y,value,scale,max_width)
+    local count=math.max(1,select(2,tostring(value):gsub("[^\128-\193]","")))
+    local fit=math.min(scale or 2.7,(max_width or 960)/(count*9.5))
+    return label(self,x,y,value,fit)
+end
+local function expedition_button(self,x,y,w,h,value,fn)
+    box(self,x,y,w,h,vmath.vector4(.28,.23,.17,1))
+    local n=box(self,x,y,w-4,h-4,panel)
+    expedition_label(self,x,y,value,2.8,w-30)
+    self.buttons[#self.buttons+1]={node=n,fn=fn}
+end
+local function expedition_meter(self,x,y,w,value,maximum,color)
+    box(self,x,y,w,13,vmath.vector4(.18,.15,.12,1))
+    local filled=w*math.max(0,math.min(1,value/math.max(1,maximum)))
+    if filled>0 then box(self,x-(w-filled)*.5,y,filled,13,color) end
+end
+local function scene_node(self,e)
+    local v=dungeon_view
+    box(self,v.x,v.y,v.width+8,v.height+8,vmath.vector4(.28,.23,.17,1))
+    local clip=box(self,v.x,v.y,v.width,v.height,vmath.vector4(1,1,1,1))
+    gui.set_clipping_mode(clip,gui.CLIPPING_MODE_STENCIL)
+    gui.set_clipping_visible(clip,false)
+    local n=box(self,v.x,v.y,v.width,v.height,vmath.vector4(1,1,1,1))
+    gui.set_parent(n,clip,true)
+    gui.set_texture(n,"crypt")
+    gui.play_flipbook(n,dungeon_view.frame(e))
+    gui.set_size_mode(n,gui.SIZE_MODE_MANUAL)
+    gui.set_size(n,vmath.vector3(v.width,v.height,0))
+    return n
+end
 local function page(self,name)
     if name=="building" then self.recovery_index=1;self.treatment_index=1;self.shop_index=1;self.shop_character=1 end
     if name=="building" and self.page~="building" then self.building_parent=self.page end
@@ -139,8 +171,10 @@ render=function(self)
     self.nodes={};self.buttons={};self.slide_first=nil;self.slide_last=nil;self.slide_group=nil
     box(self,540,960,1080,1920,vmath.vector4(.055,.05,.045,1))
     local title=({hub=L.t("ui.company_refuge"),town=L.t("ui.town"),roster=L.t("ui.company_roster"),building=L.building(self.building or ""),settings=L.t("ui.settings"),hero=L.t("ui.hero_details"),dungeon=L.t("ui.choose_expedition"),expedition=L.t("ui.expedition")})[self.page]
-    label(self,540,1820,title or "",2.1)
-    if self.page~="settings" then label(self,540,1730,L.t("ui.gold")..self.profile.company.gold) end
+    if self.page~="expedition" then
+        label(self,540,1820,title or "",2.1)
+        if self.page~="settings" then label(self,540,1730,L.t("ui.gold")..self.profile.company.gold) end
+    end
     if self.page=="hub" then
         local gear=box(self,980,1820,110,110,panel)
         for i=0,7 do
@@ -552,29 +586,32 @@ render=function(self)
                 render(self)
             end
             if e.state=="explore" or e.state=="combat" or e.state=="event" then
-                label(self,540,1620,c.name.." | "..L.t("ui.hp")..c.survival.health.." | "..L.t("ui.mind")..c.survival.mind,1.5)
-                box(self,540,1000,980,1050,vmath.vector4(.08,.07,.06,1))
-                for i=1,5 do
-                    local w=950-i*150
-                    local h=1000-i*160
-                    box(self,540,1000,w,h,vmath.vector4(.10-i*.012,.085-i*.01,.07-i*.008,1))
-                end
-                if e.objective=="recover_relics" then label(self,540,1550,L.t("ui.relics").." "..(e.relics or 0).."/2",1.2) end
-                if e.objective=="defeat_boss" then label(self,540,1550,L.t(e.boss_defeated and "ui.boss_defeated" or "objective.defeat_boss"),1.2) end
-                label(self,540,440,L.t("ui.room").." "..e.room,1.3)
-                if e.combat_log then label(self,540,390,L.t("ui.damage_dealt").." "..e.combat_log.damage.." | "..L.t("ui.damage_received").." "..e.combat_log.received,1.1) end
-                label(self,540,470,L.t("ui.pack").." "..expedition.load(e).."/"..expedition.capacity,1.1)
-                if e.loot_notice then label(self,540,560,e.loot_notice=="full" and L.t("error.pack_full") or L.t("item."..e.loot_notice),1.1) end
-                if e.event_result then label(self,540,520,L.t("event_result."..e.event_result),1.2) end
+                local st=stats.calculate(c)
+                expedition_label(self,540,1850,L.t("biome."..(e.biome or "crypt")),3.3)
+                expedition_label(self,540,1785,c.name,2.8)
+                expedition_label(self,285,1718,L.t("ui.hp")..c.survival.health.."/"..st.max_health,2.5,460)
+                expedition_label(self,795,1718,L.t("ui.mind")..c.survival.mind.."/"..st.max_mind,2.5,460)
+                expedition_meter(self,285,1680,450,c.survival.health,st.max_health,vmath.vector4(.60,.20,.16,1))
+                expedition_meter(self,795,1680,450,c.survival.mind,st.max_mind,vmath.vector4(.25,.48,.60,1))
+                local objective=L.t("objective."..(e.objective or "find_exit"))
+                if e.objective=="recover_relics" then objective=L.t("ui.relics").." "..(e.relics or 0).."/2" end
+                if e.objective=="defeat_boss" and e.boss_defeated then objective=L.t("ui.boss_defeated") end
+                expedition_label(self,540,1638,objective,2.2)
+                local scene=scene_node(self,e)
+                expedition_label(self,260,458,L.t("ui.room").." "..e.room,2.3,460)
+                expedition_label(self,820,458,L.t("ui.hunger").." "..c.survival.hunger.."/100",2.3,460)
                 if e.state=="event" then
                     local options={camp={"rest","leave"},merchant={"trade","leave"},stranger={"help","leave"},cursed_object={"touch","leave"},locked_door={"force","leave"},relic={"recover"},junction={"left","right"},chest={"open","leave"},trap={"disarm","avoid"},shrine={"pray","leave"}}
-                    label(self,540,1100,L.t(e.event=="trap" and "hazard."..(e.biome or "crypt") or "event."..e.event),1.7)
+                    box(self,540,600,960,126,vmath.vector4(.045,.035,.025,.92))
+                    expedition_label(self,540,600,L.t(e.event=="trap" and "hazard."..(e.biome or "crypt") or "event."..e.event),3.0,900)
                     for i,choice in ipairs(options[e.event] or {}) do
                         local id=choice
-                        button(self,540,255-(i-1)*105,900,90,L.t("choice."..id),function() act(expedition.choose(self.profile,id)) end)
+                        expedition_button(self,540,270-(i-1)*115,940,98,L.t("choice."..id),function() act(expedition.choose(self.profile,id)) end)
                     end
                 elseif e.state=="explore" then
-                    label(self,540,1450,L.t("ui.hunger").." "..c.survival.hunger.."/100",1.3)
+                    local feedback=e.event_result and L.t("event_result."..e.event_result)
+                        or e.loot_notice and (e.loot_notice=="full" and L.t("error.pack_full") or L.t("item."..e.loot_notice))
+                    if feedback then expedition_label(self,540,394,feedback,2.4) end
                     if self.pack_open then
                         local entries={}
                         for _,category in ipairs({"supplies","cargo"}) do
@@ -583,58 +620,87 @@ render=function(self)
                         end
                         local pages=math.max(1,math.ceil(#entries/6))
                         self.pack_page=math.max(1,math.min(pages,self.pack_page or 1))
-                        box(self,540,1010,980,850,panel)
+                        box(self,540,1050,976,960,vmath.vector4(.065,.052,.039,.98))
+                        expedition_label(self,540,1460,L.t("ui.pack").." "..expedition.load(e).."/"..expedition.capacity,3.1)
                         for i=1,6 do
                             local entry=entries[(self.pack_page-1)*6+i]
                             if entry then
                                 local id,category=entry.id,entry.category
-                                local y=1330-(i-1)*105
-                                label(self,330,y,L.t("item."..id).." x"..entry.count,1.1)
-                                if category=="supplies" then button(self,670,y,150,75,L.t("ui.use"),function() act(expedition.use_supply(self.profile,id)) end) end
-                                button(self,860,y,190,75,L.t("ui.discard"),function() act(expedition.discard(self.profile,id,category)) end)
+                                local y=1352-(i-1)*112
+                                expedition_label(self,295,y,L.t("item."..id).." x"..entry.count,2.3,430)
+                                if category=="supplies" then expedition_button(self,650,y,152,81,L.t("ui.use"),function() act(expedition.use_supply(self.profile,id)) end) end
+                                expedition_button(self,875,y,218,81,L.t("ui.discard"),function() act(expedition.discard(self.profile,id,category)) end)
                             end
                         end
-                        button(self,300,700,300,75,"<",function() self.pack_page=math.max(1,self.pack_page-1);render(self) end)
-                        button(self,780,700,300,75,">",function() self.pack_page=math.min(pages,self.pack_page+1);render(self) end)
-                        if e.pending_loot then button(self,540,255,900,90,L.t("ui.take_loot").." "..L.t("item."..e.pending_loot),function() act(expedition.take_loot(self.profile)) end) end
-                        button(self,540,150,900,90,L.t("ui.close_pack"),function() self.pack_open=false;render(self) end)
+                        expedition_button(self,280,685,330,82,"<",function() self.pack_page=math.max(1,self.pack_page-1);render(self) end)
+                        expedition_label(self,540,685,self.pack_page.."/"..pages,2.5,150)
+                        expedition_button(self,800,685,330,82,">",function() self.pack_page=math.min(pages,self.pack_page+1);render(self) end)
+                        if e.pending_loot then expedition_button(self,540,270,940,98,L.t("ui.take_loot").." "..L.t("item."..e.pending_loot),function() act(expedition.take_loot(self.profile)) end) end
+                        expedition_button(self,540,145,940,98,L.t("ui.close_pack"),function() self.pack_open=false;render(self) end)
                     else
-                        button(self,540,1000,600,180,L.t("ui.advance"),function() act(expedition.advance(self.profile)) end)
-                        button(self,540,150,900,90,L.t("ui.pack").." "..expedition.load(e).."/"..expedition.capacity,function() self.pack_open=true;self.pack_page=1;render(self) end)
+                        local function advance()
+                            if self.animating then return end
+                            self.animating=true
+                            -- Visual travel first; exactly one service call when the step ends.
+                            gui.animate(scene,gui.PROP_SCALE,vmath.vector3(1.16,1.16,1),
+                                gui.EASING_INQUAD,dungeon_view.step_duration,0,function()
+                                    self.animating=false
+                                    act(expedition.advance(self.profile))
+                                end)
+                        end
+                        self.buttons[#self.buttons+1]={node=scene,fn=advance}
+                        expedition_button(self,540,268,940,105,L.t("ui.advance"),advance)
+                        expedition_button(self,540,145,940,98,L.t("ui.pack").." "..expedition.load(e).."/"..expedition.capacity,function() self.pack_open=true;self.pack_page=1;render(self) end)
                     end
                 else
-                    box(self,540,1130,260,360,panel)
-                    label(self,540,1130,L.t("enemy."..(e.enemy.id or "crypt_guardian")),1.4)
-                    label(self,540,1030,L.t("ui.hp")..e.enemy.health,1.4)
-                    label(self,540,970,L.t("intent."..expedition.intent(e.enemy)),1.2)
+                    box(self,540,1518,960,132,vmath.vector4(.045,.035,.025,.93))
+                    expedition_label(self,540,1550,L.t("enemy."..(e.enemy.id or "crypt_guardian")),2.9,915)
+                    expedition_label(self,290,1491,L.t("ui.hp")..e.enemy.health,2.4,410)
+                    expedition_label(self,780,1491,L.t("intent."..expedition.intent(e.enemy)),2.2,480)
+                    expedition_meter(self,540,1440,950,e.enemy.health,e.enemy.max_health or e.enemy.health,vmath.vector4(.65,.19,.13,1))
                     local wounds=expedition.wounds(e.enemy)
-                    for i=1,math.min(4,#wounds) do
-                        local w=wounds[i]
-                        label(self,540,850-i*32,L.t(w.missing and "ui.missing_limb" or "ui.damaged_limb").." "..L.t("part."..w.part),1.0)
+                    if #wounds>0 then
+                        local summary={}
+                        for i=1,math.min(4,#wounds) do
+                            local w=wounds[i]
+                            summary[#summary+1]=L.t(w.missing and "ui.missing_limb" or "ui.damaged_limb").." "..L.t("part."..w.part)
+                        end
+                        box(self,540,575,960,122,vmath.vector4(.045,.035,.025,.92))
+                        for i=1,#summary,2 do
+                            expedition_label(self,540,604-(i-1)*26,summary[i]..(summary[i+1] and (" | "..summary[i+1]) or ""),2.0,900)
+                        end
                     end
+                    if e.combat_log then expedition_label(self,540,397,L.t("ui.damage_dealt").." "..e.combat_log.damage.." | "..L.t("ui.damage_received").." "..e.combat_log.received,2.3) end
                     local targets=expedition.targets(e.enemy)
                     local valid=false for _,part in ipairs(targets) do if part==self.combat_part then valid=true end end
                     if not valid then self.combat_part=targets[1] end
-                    button(self,540,650,900,80,L.t("ui.target").." "..L.t("part."..self.combat_part),function()
+                    expedition_button(self,540,265,940,91,L.t("ui.target").." "..L.t("part."..self.combat_part),function()
                         for i,part in ipairs(targets) do if part==self.combat_part then self.combat_part=targets[i%#targets+1];break end end;render(self)
                     end)
                     for i,id in ipairs(c.skills or {}) do
                         local skill=id
-                        button(self,i%2==1 and 280 or 800,255-math.floor((i-1)/2)*105,480,90,L.t("skill."..skill)..(expedition.cooldown(e,skill)>0 and (" ["..expedition.cooldown(e,skill).."]") or ""),function()
-                            act(expedition.attack(self.profile,self.combat_part,skill))
+                        expedition_button(self,i%2==1 and 286 or 794,150-math.floor((i-1)/2)*95,486,88,L.t("skill."..skill)..(expedition.cooldown(e,skill)>0 and (" ["..expedition.cooldown(e,skill).."]") or ""),function()
+                            if self.animating then return end
+                            self.animating=true
+                            gui.animate(scene,gui.PROP_COLOR,vmath.vector4(1,.72,.60,1),
+                                gui.EASING_OUTQUAD,.15,0,function()
+                                    self.animating=false
+                                    act(expedition.attack(self.profile,self.combat_part,skill))
+                                end)
                         end)
                     end
                 end
             else
-                label(self,540,1300,L.t(e.state=="victory" and "ui.expedition_success" or "ui.adventurer_lost"),2)
+                expedition_label(self,540,1530,L.t(e.state=="victory" and "ui.expedition_success" or "ui.adventurer_lost"),3.5)
+                expedition_label(self,540,1430,c.name,2.8)
                 if e.state=="victory" then
-                    label(self,540,1120,L.t("ui.gold").." "..(e.gold+20),1.6)
-                    label(self,540,1020,L.t("ui.unrealized_xp")..(e.xp+40),1.6)
+                    expedition_label(self,540,1260,L.t("ui.gold").." "..(e.gold+20),3.1)
+                    expedition_label(self,540,1160,L.t("ui.unrealized_xp")..(e.xp+40),2.8)
                     local ids={} for id,count in pairs(e.cargo or {}) do if count>0 then ids[#ids+1]=id end end;table.sort(ids)
-                    if (e.loot or 0)>0 then label(self,540,920,L.t("item.ancient_coin").." x"..e.loot,1.3) end
-                    for i,id in ipairs(ids) do label(self,540,870-i*65,L.t("item."..id).." x"..e.cargo[id],1.3) end
+                    if (e.loot or 0)>0 then expedition_label(self,540,1065,L.t("item.ancient_coin").." x"..e.loot,2.5) end
+                    for i,id in ipairs(ids) do expedition_label(self,540,1065-i*52,L.t("item."..id).." x"..e.cargo[id],2.3) end
                 end
-                button(self,540,245,900,100,L.t("ui.return_refuge"),function()
+                expedition_button(self,540,245,940,110,L.t("ui.return_refuge"),function()
                     local ok,err=expedition.close(self.profile)
                     if ok then self.pack_open=false;self.pack_page=1;self.combat_part=nil;page(self,"hub") else act(ok,err) end
                 end)
@@ -642,7 +708,12 @@ render=function(self)
         end
     end
     if self.page~="hub" and self.page~="expedition" then label(self,540,45,L.t("ui.swipe_up_to_return"),1.1) end
-    if self.notice~="" then label(self,540,340,self.notice,1.2) end
+    if self.notice~="" then
+        if self.page=="expedition" then
+            box(self,540,335,980,52,vmath.vector4(.08,.045,.025,.96))
+            expedition_label(self,540,335,self.notice,2.3)
+        else label(self,540,340,self.notice,1.2) end
+    end
     if self.slide_first and self.slide_last then
         local group=gui.new_box_node(vmath.vector3(),vmath.vector3(1,1,0))
         gui.set_visible(group,false)
@@ -699,6 +770,7 @@ function on_message(self,id)
         if not save.save(self.profile) then c.gold=old;c.dev_gold_granted=nil end
     end
     recovery.complete(self.profile,os.time())
+    self.animating=false;self.x=nil
     self.page=self.profile.expedition and "expedition" or "hub"
     render(self)
     msg.post(".","acquire_input_focus")

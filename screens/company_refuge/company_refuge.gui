@@ -1,4 +1,5 @@
 script: "/screens/company_refuge/company_refuge.gui_script"
 fonts { name: "ui" font: "/assets/fonts/ui.font" }
+textures { name: "crypt" texture: "/assets/dungeon/crypt.atlas" }
 material: "/builtins/materials/gui.material"
 adjust_reference: ADJUST_REFERENCE_PARENT

@@ -3,3 +3,9 @@ User reports local Defold 1.14.2 project launches with SDF font. Character gener
 
 ## Update
 Naming and browser keyboard confirmed working by user. Refuge GUI, persistent active character, town building navigation, roster and expedition mode selector implemented. Building services, dungeon selection and multiplayer remain placeholders. Runtime verification pending. Dynamic GUI uses existing SDF font and placeholder art.
+
+## 2026-12-31 — expedition visual prototype
+- Replaced the repeated rectangle corridor with two first-person stone corridor views; tapping the scene or Advance plays a short zoom, then calls the existing transactional advance action once.
+- Replaced the enemy placeholder box with a rear-view combat mockup. Health/mind meters, objective, contextual actions, target selector, skill buttons, wounds and pack controls have separate areas; no gameplay or save schema changes.
+- The two corridor views and one generic combat image are shared temporary art for every biome, class and enemy. Movement and attack feedback are GUI transforms/tints, not navigable real-time 3D or skeletal animation.
+- New GUI-mock test exercises scene selection, pack interaction, input locking, single advance, combat entry, target selection and attack feedback. All Lua regression suites passed locally under texlua. Native Defold runtime and device layout still need verification.

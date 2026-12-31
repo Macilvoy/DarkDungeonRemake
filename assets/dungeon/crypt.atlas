@@ -1,0 +1,6 @@
+images { image: "/assets/dungeon/crypt_corridor_01.png" }
+images { image: "/assets/dungeon/crypt_corridor_02.png" }
+images { image: "/assets/dungeon/crypt_combat.png" }
+margin: 0
+extrude_borders: 2
+inner_padding: 2
