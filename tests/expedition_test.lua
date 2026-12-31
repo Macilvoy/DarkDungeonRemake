@@ -69,8 +69,19 @@ function M.run()
   assert(not expedition.advance(p))
   assert(p.expedition.node=="a")
   p.expedition.boss_defeated=true
+  local survivor=p.company.roster[1]
+  survivor.survival.health=1
+  survivor.survival.hunger=100
+  survivor.survival.stress=99
+  survivor.injuries={"bleeding"}
+  local exit_rng=p.rng_state
+  local exit_light=p.expedition.torch
   assert(expedition.advance(p))
   assert(p.expedition.state=="victory")
+  survivor=p.company.roster[1]
+  assert(survivor.survival.health==1 and survivor.survival.stress==99)
+  assert(survivor.survival.hunger==100 and #survivor.injuries==1)
+  assert(p.rng_state==exit_rng and p.expedition.torch==exit_light)
   assert(p.company.inventory.ration==19)
   assert(p.company.inventory.tomb_blade==1)
   assert(#p.company.equipment_instances.tomb_blade==1)
