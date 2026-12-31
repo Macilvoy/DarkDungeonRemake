@@ -18,6 +18,7 @@ function M.visible(e)
     if e.state=="event" and e.event=="locked_door" then return result end
     local id=e.next_node or (current and current.next)
     local seen={}
+    if e.node then seen[e.node]=true end
     for i=1,M.depth(e.torch) do
         local tile=nodes[id]
         if not tile or seen[id] then break end
