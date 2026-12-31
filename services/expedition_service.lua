@@ -629,7 +629,14 @@ function M.action_status(c,e,skill)
  if not known or not ability then return false,"error.action_unavailable" end
  local limbs=c.body_parts or {}
  local no_arms=limbs.left_arm and limbs.left_arm.missing and limbs.right_arm and limbs.right_arm.missing
- if no_arms and (skill=="slash" or skill=="cleave" or skill=="stab" or skill=="poison_strike" or skill=="shield_bash" or skill=="ambush") then return false,"error.missing_arms" end
+ local missing=0
+ for _,part in ipairs({"left_arm","right_arm"}) do
+  if limbs[part] and limbs[part].missing then missing=missing+1 end
+ end
+ local physical=ability.power and not ability.magic
+ if no_arms and (physical or supply or skill=="guard") then return false,"error.missing_arms" end
+ if missing>0 and (skill=="shield_bash" or skill=="cleave") then return false,"error.missing_arms" end
+ if skill=="evade" and limbs.left_leg and limbs.left_leg.missing and limbs.right_leg and limbs.right_leg.missing then return false,"error.action_unavailable" end
  local st=stats.calculate(c)
  if (e.stamina or st.max_stamina)<M.stamina_cost(c,skill) then return false,"error.not_enough_stamina" end
  if c.survival.mind<(ability.mind or 0) then return false,"error.not_enough_mind" end
