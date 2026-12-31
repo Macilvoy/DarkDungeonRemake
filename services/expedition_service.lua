@@ -17,7 +17,7 @@ local function drop(e,rng,boss)
  local t=loot_tables[e.biome or "crypt"]
  local roll=rng.integer(1,100)
  local id=(boss or roll<=5+(e.layout.rank or 1)) and t.rare or roll<=35 and t.valuable or t.common
- if M.load(e)>=M.capacity then e.loot_notice="full";return end
+ if M.load(e)>=M.capacity then e.loot_notice="full";e.pending_loot=id;return end
  e.cargo=e.cargo or {};e.cargo[id]=(e.cargo[id] or 0)+1;e.loot_notice=id
 end
 M.intent=enemies.intent
@@ -192,11 +192,24 @@ local function penalties(enemy)
  end
  return math.min(.85,power),math.min(.6,dodge)
 end
-function M.discard(p,id)
+function M.take_loot(p)
  return change(p,function(d)
   local e=d.expedition
-  if not e or e.state~="explore" or not e.cargo or (e.cargo[id] or 0)<1 then return false,"error.action_unavailable" end
-  e.cargo[id]=e.cargo[id]-1
+  if not e or e.state~="explore" or not e.pending_loot then return false,"error.action_unavailable" end
+  if M.load(e)>=M.capacity then return false,"error.pack_full" end
+  local id=e.pending_loot
+  e.cargo=e.cargo or {};e.cargo[id]=(e.cargo[id] or 0)+1
+  e.pending_loot=nil;e.loot_notice=id
+  return true
+ end)
+end
+function M.discard(p,id,category)
+ return change(p,function(d)
+  local e=d.expedition
+  if not e or e.state~="explore" then return false,"error.action_unavailable" end
+  local list=category=="supplies" and e.supplies or e.cargo
+  if not list or (list[id] or 0)<1 then return false,"error.action_unavailable" end
+  list[id]=list[id]-1
   return true
  end)
 end
@@ -226,7 +239,7 @@ function M.advance(p)
   if not e or not c or e.state~="explore" then return false,"error.action_unavailable" end
   local rng=random.new(d.rng_state)
   e.room=e.room+1
-  e.event_result=nil;e.loot_notice=nil
+  e.event_result=nil;e.loot_notice=nil;e.pending_loot=nil
   c.survival.hunger=math.min(100,c.survival.hunger+3)
   c.survival.stress=math.min(100,c.survival.stress+2*(stats.calculate(c).stress_gain or 1)*(stats.calculate(c).narrow_passage_stress or 1))
   if not tick(d,c,rng) then d.rng_state=rng.get_state();return true end
