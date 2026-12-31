@@ -157,6 +157,13 @@ local function finish(d,c,won,retreated)
    if item_defs[id] and item_defs[id].slot then for i=1,count do instances.add(d,id) end end
   end
   d.company.inventory.ancient_coin=(d.company.inventory.ancient_coin or 0)+(e.loot or 0)
+  -- Expedition-only survival conditions expire on surviving extraction.
+  c.survival.hunger=0
+  for i=#(c.injuries or {}),1,-1 do
+   if c.injuries[i]=="bleeding" or c.injuries[i]=="poisoned" then
+    table.remove(c.injuries,i)
+   end
+  end
   c.experience=c.experience+e.reward_xp
   if won then d.statistics.expeditions_completed=(d.statistics.expeditions_completed or 0)+1
   else d.statistics.expeditions_retreated=(d.statistics.expeditions_retreated or 0)+1 end
