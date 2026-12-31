@@ -35,6 +35,25 @@ local profiles={
  boss_sewers={parts=humanoid,head_fatal=true,arm_power=.2,leg_dodge=.04},
  boss_woods={parts={"head","torso","left_branch","right_branch","left_root","right_root"},head_fatal=false,arm_power=.3,leg_dodge=.08,leg_power=.1}
 }
+-- Damage multipliers and status resistance are independent of armor.
+local resistances={
+ crypt_guardian={physical=.85,magic=1.2,poison=1,stun=.25},
+ restless_dead={physical=1,magic=1.15,poison=1,stun=.15},
+ cave_crawler={physical=1,magic=1,poison=.5,stun=.1},
+ cave_bat={physical=1.1,magic=1,poison=.1,stun=.05},
+ sewer_abomination={physical=1,magic=1.1,poison=.75,stun=.2},
+ plague_rat={physical=1,magic=1,poison=.65,stun=.05},
+ woodland_horror={physical=.9,magic=1.25,poison=.4,stun=.2},
+ thorn_beast={physical=.85,magic=1.2,poison=.3,stun=.15},
+ boss_crypt={physical=.85,magic=1.15,poison=1,stun=.6},
+ boss_caverns={physical=1,magic=1,poison=.7,stun=.5},
+ boss_sewers={physical=1,magic=1.1,poison=.9,stun=.5},
+ boss_woods={physical=.9,magic=1.2,poison=.5,stun=.5}
+}
+function M.resistance(id,kind)
+ local r=resistances[id] or {}
+ return r[kind] or ((kind=="physical" or kind=="magic") and 1 or 0)
+end
 function M.anatomy(id) return profiles[id] or profiles.crypt_guardian end
 function M.definition(id) return M.definitions[id] or M.definitions.crypt_guardian end
 function M.intent(enemy)
