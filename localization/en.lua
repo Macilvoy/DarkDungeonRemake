@@ -388,4 +388,8 @@ return {
     ["item.crystal_staff"]="Crystal staff",
     ["item.plague_ward"]="Plague ward",
     ["item.root_mail"]="Root mail",
+    ["ui.use"]="Use",
+    ["ui.discard"]="Discard",
+    ["ui.take_loot"]="Take",
+    ["ui.close_pack"]="Close pack",
 }
