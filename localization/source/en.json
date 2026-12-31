@@ -174,5 +174,19 @@
   "skill.arcane_bolt": "Arcane Bolt",
   "skill.meditate": "Meditate",
   "skill.fireball": "Fireball",
-  "skill.ward": "Ward"
+  "skill.ward": "Ward",
+  "ui.expedition": "Expedition",
+  "ui.forgotten_crypt": "Forgotten Crypt",
+  "ui.find_exit": "Find the exit",
+  "ui.enter_dungeon": "Enter dungeon",
+  "ui.room": "Room",
+  "ui.advance": "Advance",
+  "ui.crypt_guardian": "Crypt Guardian",
+  "ui.attack_head": "Attack head",
+  "ui.attack_torso": "Attack torso",
+  "ui.expedition_success": "Expedition complete",
+  "ui.adventurer_lost": "Adventurer lost",
+  "ui.return_refuge": "Return to Refuge",
+  "error.expedition_active": "Expedition already active",
+  "error.action_unavailable": "Action unavailable"
 }
