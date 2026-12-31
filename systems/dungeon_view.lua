@@ -11,7 +11,7 @@ function M.frame(expedition)
 end
 function M.visible(e)
  local light=e.torch or 100
- local depth=light==0 and 1 or math.min(5,math.ceil(light/25)+1)
+ local depth=light==0 and 1 or math.ceil(light/25)+1
  local result={}
  local nodes=e.layout and e.layout.nodes or {}
  local current=nodes[e.node]
@@ -19,7 +19,7 @@ function M.visible(e)
  for i=1,depth do
   local tile=nodes[id]
   if not tile then break end
-  result[#result+1]={distance=i,kind=tile.kind}
+  result[#result+1]={distance=i,kind=tile.kind,enemy_id=tile.enemy_id,id=id}
   if tile.kind=="junction" then break end
   id=tile.next
  end
