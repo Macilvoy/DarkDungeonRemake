@@ -1,5 +1,6 @@
 local items=require("data.items")
 local save=require("services.save_service")
+local instances=require("systems.equipment_instances")
 local M={}
 local function copy(v)
  if type(v)~="table" then return v end
@@ -8,7 +9,8 @@ end
 local function transaction(p,fn)
  local d=copy(p)
  d.company.inventory=d.company.inventory or {}
- local ok,err=fn(d.company)
+ instances.ensure(d)
+ local ok,err=fn(d.company,d)
  if not ok then return false,err end
  if not save.save(d) then return false,"error.save_failed" end
  for k in pairs(p) do p[k]=nil end
@@ -19,10 +21,11 @@ function M.count(p,id) return (p.company.inventory or {})[id] or 0 end
 function M.buy(p,id,shop)
  local item=items[id]
  if not item or item.loot or item.shop~=shop then return false,"error.item_unavailable" end
- return transaction(p,function(c)
+ return transaction(p,function(c,d)
   if c.gold<item.price then return false,"error.not_enough_gold" end
   c.gold=c.gold-item.price
   c.inventory[id]=(c.inventory[id] or 0)+1
+  if item.slot then instances.add(d,id) end
   return true
  end)
 end
@@ -32,6 +35,7 @@ function M.sell(p,id,shop)
  return transaction(p,function(c)
   if (c.inventory[id] or 0)<1 then return false,"error.item_unavailable" end
   c.inventory[id]=c.inventory[id]-1
+  if item.slot then table.remove(c.equipment_instances[id],1) end
   c.gold=c.gold+math.floor(item.price/2)
   return true
  end)
@@ -48,10 +52,15 @@ function M.equip(p,character_id,id)
   if (c.inventory[id] or 0)<1 then return false,"error.item_unavailable" end
   v.equipment=v.equipment or {}
   local old=v.equipment[item.slot]
-  if old then c.inventory[old]=(c.inventory[old] or 0)+1 end
+  if old then
+   c.inventory[old]=(c.inventory[old] or 0)+1
+   c.equipment_instances[old]=c.equipment_instances[old] or {}
+   table.insert(c.equipment_instances[old],v.equipment_instances[item.slot])
+  end
   c.inventory[id]=c.inventory[id]-1
   v.equipment[item.slot]=id
-  if v.equipment_upgrades then v.equipment_upgrades[item.slot]=nil end
+  v.equipment_instances[item.slot]=table.remove(c.equipment_instances[id],1)
+  v.equipment_upgrades=v.equipment_upgrades or {};v.equipment_upgrades[item.slot]=v.equipment_instances[item.slot].upgrade
   return true
  end)
 end
@@ -62,6 +71,8 @@ function M.unequip(p,character_id,slot)
   local id=(v.equipment or {})[slot]
   if not id then return false,"error.item_unavailable" end
   c.inventory[id]=(c.inventory[id] or 0)+1
+  c.equipment_instances[id]=c.equipment_instances[id] or {}
+  table.insert(c.equipment_instances[id],v.equipment_instances[slot]);v.equipment_instances[slot]=nil
   v.equipment[slot]=nil
   if v.equipment_upgrades then v.equipment_upgrades[slot]=nil end
   return true
@@ -81,6 +92,7 @@ function M.upgrade(p,character_id,slot)
   if c.gold<price then return false,"error.not_enough_gold" end
   c.gold=c.gold-price
   v.equipment_upgrades[slot]=level+1
+  v.equipment_instances[slot].upgrade=level+1
   return true
  end)
 end
