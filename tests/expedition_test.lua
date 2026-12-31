@@ -250,7 +250,14 @@ function M.run()
   assert(records and #records==1 and records[1].id=="damaged_knee" and records[1].source=="event" and records[1].detail=="trap")
   history.expedition.state="event";history.expedition.event="trap";history.rng_state=120000
   assert(expedition.choose(history,"disarm") and #history.expedition.condition_history==1)
+  local survivor=history.company.roster[1]
+  survivor.survival.hunger=90
+  survivor.injuries={"damaged_knee","bleeding","poisoned"}
+  local hp,mind,stress=survivor.survival.health,survivor.survival.mind,survivor.survival.stress
   assert(expedition.retreat(history) and #history.expedition.condition_history==1)
+  survivor=history.company.roster[1]
+  assert(survivor.survival.hunger==0 and #survivor.injuries==1 and survivor.injuries[1]=="damaged_knee")
+  assert(survivor.survival.health==hp and survivor.survival.mind==mind and survivor.survival.stress==stress)
   -- Extraction is transactional, does not complete objectives, and cannot
   -- silently discard pending loot or grant the same rewards twice.
   local extracted=profile()
