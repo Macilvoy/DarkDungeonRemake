@@ -2,6 +2,7 @@ local expedition=require("services.expedition_service")
 local inventory=require("services.inventory_service")
 local items=require("data.items")
 local L=require("systems.localization")
+local progression=require("systems.progression")
 local recovery=require("services.recovery_service")
 local recovery_rules=require("data.recovery_rules")
 local carousel = require("systems.carousel")
@@ -219,7 +220,7 @@ render=function(self)
             if self.hero_tab==1 then
                 label(self,540,1390,L.t("ui.hp")..c.survival.health.."/"..st.max_health.." | "..L.t("ui.mind")..c.survival.mind.."/"..st.max_mind,1.4)
                 label(self,540,1320,L.t("ui.stress")..c.survival.stress..L.t("ui.hunger")..c.survival.hunger,1.4)
-                label(self,540,1250,L.t("ui.unrealized_xp")..c.experience,1.4)
+                label(self,540,1250,L.t("ui.unrealized_xp")..c.experience.."/"..progression.required(c.level),1.4)
                 local keys={}
                 for k in pairs(st.attributes) do keys[#keys+1]=k end
                 table.sort(keys)
@@ -368,8 +369,8 @@ render=function(self)
                 elseif building=="Inn" then
                     label(self,540,790,L.t("ui.level")..c.level,1.7)
                     label(self,540,710,L.t("ui.unrealized_xp")..c.experience,1.5)
-                    label(self,540,640,L.t("ui.levels_available")..math.floor(c.experience/rule.experience_per_level),1.4)
-                    eligible=c.experience>=rule.experience_per_level
+                    label(self,540,640,L.t("ui.levels_available")..(progression.preview(c)-c.level),1.4)
+                    eligible=#recovery.options(c,"Inn")>0
                 else
                     label(self,540,790,L.t("ui.stress")..c.survival.stress,1.8)
                     label(self,540,710,L.t("ui.after_treatment")..math.max(0,c.survival.stress-rule.stress),1.5)
