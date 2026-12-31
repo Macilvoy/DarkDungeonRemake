@@ -429,5 +429,7 @@
   "error.not_enough_stamina": "Not enough stamina",
   "surprise.enemy_surprised": "Enemy surprised!",
   "surprise.hero_surprised": "Ambushed!",
-  "surprise.normal": "Normal encounter"
+  "surprise.normal": "Normal encounter",
+  "ui.new_condition": "New condition",
+  "ui.positive_condition": "Positive condition"
 }
