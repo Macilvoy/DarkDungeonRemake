@@ -446,5 +446,18 @@
   "ui.critical": "CRITICAL",
   "health_notice.critical": "Critical condition: next damage may be fatal",
   "health_notice.deathblow_survived": "Deathblow resisted",
-  "health_notice.deathblow": "Fatal damage"
+  "health_notice.deathblow": "Fatal damage",
+  "ui.your_turn": "Turn",
+  "combat_outcome.strike": "Strike",
+  "combat_outcome.crush": "Heavy blow",
+  "combat_outcome.terror": "Terror",
+  "combat_outcome.drain": "Mind drain",
+  "combat_outcome.venom": "Venom",
+  "combat_outcome.hex": "Hex",
+  "combat_outcome.frenzy": "Frenzy",
+  "combat_outcome.spores": "Spores",
+  "combat_outcome.regrow": "Regrowth",
+  "combat_outcome.stunned": "Enemy stunned",
+  "combat_outcome.catch_breath": "Enemy catches breath",
+  "combat_outcome.dodged": "Attack dodged"
 }

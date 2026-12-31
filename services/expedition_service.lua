@@ -255,6 +255,75 @@ local function penalties(enemy)
  end
  return math.min(.85,power),math.min(.6,dodge)
 end
+-- A persisted solo initiative ledger. Legacy encounters resume at the hero
+-- decision boundary; future party initiatives can replace the two actor IDs.
+local function legacy_hero_turns(e)
+ return math.max(0,((e.enemy and e.enemy.turn) or 0)-(e.surprise=="hero_surprised" and 1 or 0))
+end
+function M.hero_turn_number(e)
+ return ((e.turns and e.turns.hero) or legacy_hero_turns(e))+1
+end
+local function turn_state(e)
+ if not e.turns then
+  e.turns={next="hero",hero=legacy_hero_turns(e),enemy=(e.enemy and e.enemy.turn) or 0}
+ end
+ return e.turns
+end
+local function complete_turn(e,c,actor,extra)
+ local turns=turn_state(e)
+ turns[actor]=(turns[actor] or 0)+1
+ turns.next=actor=="hero" and "enemy" or "hero"
+ if not c.alive or not e.enemy or e.state~="combat" then return end
+ local s=stats.calculate(c)
+ e.stamina=math.min(s.max_stamina,(e.stamina or s.max_stamina)+s.stamina_recovery+(extra or 0))
+ -- Preserve the prior 12-enemy-stamina-per-solo-round budget, split across actors.
+ e.enemy.stamina=math.min(e.enemy.max_stamina or 50,(e.enemy.stamina or 50)+6)
+end
+local function enemy_turn(d,c,rng,ability,stunned,intent)
+ local e=d.expedition
+ local s=stats.calculate(c)
+ local received=0
+ local enemy_action="none"
+ e.enemy.stamina=e.enemy.stamina or 50
+ local enemy_cost=(intent=="crush" or intent=="frenzy") and 24 or 12
+ local can_attack=e.enemy.stamina>=enemy_cost
+ if can_attack and not stunned then e.enemy.stamina=e.enemy.stamina-enemy_cost end
+ if stunned then
+  enemy_action="stunned"
+ elseif not can_attack then
+  enemy_action="catch_breath"
+ elseif rng.chance(math.min(.95,s.dodge/100+(ability.evade or 0))) then
+  enemy_action="dodged"
+ else
+   enemy_action=intent
+   local multiplier=intent=="crush" and 1.6 or intent=="frenzy" and 1.8 or intent=="spores" and .7 or 1
+   if intent=="spores" and not rng.chance(s.poison_resistance/100) then add_condition(c,"injuries","poisoned") end
+   if intent=="hex" then c.survival.mind=math.max(0,c.survival.mind-10);c.survival.stress=math.min(100,c.survival.stress+8) end
+   if intent=="regrow" then e.enemy.health=math.min(e.enemy.max_health or e.enemy.health,e.enemy.health+5) end
+   received=math.max(1,math.floor((e.enemy.attack*multiplier*(1-(penalties(e.enemy)))-math.floor(s.defense/2))*(1-(ability.guard or 0))))
+   if intent=="terror" then c.survival.stress=math.min(100,c.survival.stress+math.ceil(12*(1-s.fear_resistance/100))) end
+   if intent=="drain" then c.survival.mind=math.max(0,c.survival.mind-6) end
+   if intent=="venom" and not rng.chance(s.poison_resistance/100) then c.survival.stress=math.min(100,c.survival.stress+5);received=received+3;add_condition(c,"injuries","poisoned") end
+   if intent=="crush" and not rng.chance(s.bleed_resistance/100) then add_condition(c,"injuries","bleeding") end
+   local struck=rng.choice(parts)
+   local limb=c.body_parts and c.body_parts[struck]
+   if limb and not limb.missing then
+    limb.health=math.max(0,limb.health-received*4)
+    if limb.health==0 and struck~="head" and struck~="torso" then limb.missing=true end
+    if limb.health<=50 then
+     local injury=({left_arm="fractured_arm",right_arm="fractured_arm",left_leg="damaged_knee",right_leg="damaged_knee",torso="damaged_ribs",head="damaged_eye"})[struck]
+     c.injuries=c.injuries or {};local found=false
+     for _,id in ipairs(c.injuries) do if id==injury then found=true end end
+     if not found then c.injuries[#c.injuries+1]=injury end
+    end
+   end
+   hurt_hero(d,c,rng,received,e.enemy.id)
+  end
+ if c.alive then breakdown(c,rng) end
+ e.enemy.turn=(e.enemy.turn or 0)+1
+ complete_turn(e,c,"enemy")
+ return received,enemy_action
+end
 function M.take_loot(p)
  return change(p,function(d)
   local e=d.expedition
@@ -365,7 +434,7 @@ function M.advance(p,approach)
    d.rng_state=rng.get_state()
    finish(d,c,true)
   elseif tile.kind=="combat" or tile.kind=="boss" then
-   e.state="combat";local biome=biomes.biomes[e.biome or "crypt"];e.enemy={id=tile.enemy_id or rng.choice(enemies.families[e.biome or "crypt"]),health=12+math.floor(e.room/3)+((e.layout.rank or 1)-1)*5+biome.health,attack=5+math.floor(e.room/6)+((e.layout.rank or 1)-1)*2+biome.attack};e.combat_log=nil
+   e.state="combat";local biome=biomes.biomes[e.biome or "crypt"];e.enemy={id=tile.enemy_id or rng.choice(enemies.families[e.biome or "crypt"]),health=12+math.floor(e.room/3)+((e.layout.rank or 1)-1)*5+biome.health,attack=5+math.floor(e.room/6)+((e.layout.rank or 1)-1)*2+biome.attack};e.combat_log=nil;e.refused_action=nil
    if tile.kind=="boss" then e.enemy.boss=true;e.enemy.id="boss_"..(e.biome or "crypt");e.enemy.health=e.enemy.health*2;e.enemy.attack=e.enemy.attack+3 end
    e.enemy.max_health=e.enemy.health;e.cooldowns={}
    anatomy(e.enemy,rng,e.layout and e.layout.rank or 1)
@@ -377,10 +446,10 @@ function M.advance(p,approach)
    e.surprise=roll<=hero and "enemy_surprised" or roll<=hero+foe and "hero_surprised" or "normal"
    e.stamina=math.floor(st.max_stamina*(e.surprise=="enemy_surprised" and 1 or e.surprise=="hero_surprised" and .25 or .65))
    e.enemy.max_stamina=50;e.enemy.stamina=math.floor(50*(e.surprise=="hero_surprised" and 1 or e.surprise=="enemy_surprised" and .25 or .65))
+   e.turns={next=e.surprise=="hero_surprised" and "enemy" or "hero",hero=0,enemy=0}
    if e.surprise=="hero_surprised" then
-    local hit=math.max(1,e.enemy.attack-math.floor(st.defense/2))
-    e.enemy.stamina=e.enemy.stamina-12;e.enemy.turn=1
-    hurt_hero(d,c,rng,hit,e.enemy.id)
+    local received,action=enemy_turn(d,c,rng,{},false,M.intent(e.enemy))
+    e.combat_log={skill="opening_enemy",damage=0,received=received,enemy_action=action}
    end
   elseif tile.kind~="empty" then
    e.event=tile.kind;e.state="event"
@@ -506,7 +575,7 @@ function M.retreat(p)
 end
 -- Shared gate for UI and simulation; no save or RNG changes.
 function M.action_status(c,e,skill)
- if not c or not e or e.state~="combat" or not c.alive or type(skill)~="string" then return false,"error.action_unavailable" end
+ if not c or not e or e.state~="combat" or not c.alive or type(skill)~="string" or (e.turns and e.turns.next~="hero") then return false,"error.action_unavailable" end
  local supply=skill:match("^supply:(.+)$")
  if supply and supply~="bandage" and supply~="antidote" and supply~="healing_salve" then return false,"error.action_unavailable" end
  local known=skill=="catch_breath" or skill=="flee" or supply~=nil
@@ -531,6 +600,7 @@ function M.attack(p,part,skill)
   if not body[part] or body[part]<=0 then return false,"error.action_unavailable" end
   local allowed,reason=M.action_status(c,e,skill)
   if not allowed then return false,reason end
+  turn_state(e)
   local supply=skill:match("^supply:(.+)$")
   local ability=supply and {} or abilities[skill]
   local initial=stats.calculate(c)
@@ -557,6 +627,7 @@ function M.attack(p,part,skill)
   local scale=1+(level-1)*.25
   if skill=="flee" and rng.chance(M.flee_chance(c,e.enemy)) then
    e.combat_log={skill="flee",damage=0,received=0,enemy_action="none"}
+   complete_turn(e,c,"hero")
    e.enemy=nil;e.cooldowns={};e.refused_action=nil
    d.rng_state=rng.get_state()
    finish(d,c,false,true)
@@ -564,7 +635,7 @@ function M.attack(p,part,skill)
   end
   local damage=0
   local enemy_def=enemies.definition(e.enemy.id)
-  local power_penalty,dodge_penalty=penalties(e.enemy)
+  local _,dodge_penalty=penalties(e.enemy)
   local intent=M.intent(e.enemy)
   local enemy_action="none"
   local stunned=false
@@ -587,45 +658,16 @@ function M.attack(p,part,skill)
   end
   e.enemy.health=e.enemy.health-damage
   local received=0
-  e.enemy.stamina=e.enemy.stamina or 50
-  local enemy_cost=(intent=="crush" or intent=="frenzy") and 24 or 12
-  local can_attack=e.enemy.stamina>=enemy_cost
-  if can_attack and not stunned then e.enemy.stamina=e.enemy.stamina-enemy_cost end
   if e.enemy.health<=0 then
+   complete_turn(e,c,"hero",skill=="catch_breath" and 12 or 0)
    if e.enemy.boss or rng.chance(.35) then drop(e,rng,e.enemy.boss) end
    if e.enemy.boss then e.boss_defeated=true;e.gold=e.gold+35;e.xp=e.xp+50 end
    e.state="explore";e.enemy=nil;e.cooldowns={};e.gold=e.gold+12;e.xp=e.xp+25
    d.statistics.enemies_killed=(d.statistics.enemies_killed or 0)+1
-  elseif can_attack and not stunned and not rng.chance(math.min(.95,s.dodge/100+(ability.evade or 0))) then
-   enemy_action=intent
-   local multiplier=intent=="crush" and 1.6 or intent=="frenzy" and 1.8 or intent=="spores" and .7 or 1
-   if intent=="spores" and not rng.chance(s.poison_resistance/100) then add_condition(c,"injuries","poisoned") end
-   if intent=="hex" then c.survival.mind=math.max(0,c.survival.mind-10);c.survival.stress=math.min(100,c.survival.stress+8) end
-   if intent=="regrow" then e.enemy.health=math.min(e.enemy.max_health or e.enemy.health,e.enemy.health+5) end
-   received=math.max(1,math.floor((e.enemy.attack*multiplier*(1-(penalties(e.enemy)))-math.floor(s.defense/2))*(1-(ability.guard or 0))))
-   if intent=="terror" then c.survival.stress=math.min(100,c.survival.stress+math.ceil(12*(1-s.fear_resistance/100))) end
-   if intent=="drain" then c.survival.mind=math.max(0,c.survival.mind-6) end
-   if intent=="venom" and not rng.chance(s.poison_resistance/100) then c.survival.stress=math.min(100,c.survival.stress+5);received=received+3;add_condition(c,"injuries","poisoned") end
-   if intent=="crush" and not rng.chance(s.bleed_resistance/100) then add_condition(c,"injuries","bleeding") end
-   local struck=rng.choice(parts)
-   local limb=c.body_parts and c.body_parts[struck]
-   if limb and not limb.missing then
-    limb.health=math.max(0,limb.health-received*4)
-    if limb.health==0 and struck~="head" and struck~="torso" then limb.missing=true end
-    if limb.health<=50 then
-     local injury=({left_arm="fractured_arm",right_arm="fractured_arm",left_leg="damaged_knee",right_leg="damaged_knee",torso="damaged_ribs",head="damaged_eye"})[struck]
-     c.injuries=c.injuries or {};local found=false
-     for _,id in ipairs(c.injuries) do if id==injury then found=true end end
-     if not found then c.injuries[#c.injuries+1]=injury end
-    end
-   end
-   hurt_hero(d,c,rng,received,e.enemy.id)
-  end
-  if c.alive then breakdown(c,rng) end
-  if e.enemy then
-   e.enemy.turn=(e.enemy.turn or 0)+1
-   e.enemy.stamina=math.min(e.enemy.max_stamina or 50,e.enemy.stamina+12)
-   e.stamina=math.min(s.max_stamina,e.stamina+s.stamina_recovery*2+(skill=="catch_breath" and 12 or 0))
+   if c.alive then breakdown(c,rng) end
+  else
+   complete_turn(e,c,"hero",skill=="catch_breath" and 12 or 0)
+   received,enemy_action=enemy_turn(d,c,rng,ability,stunned,intent)
   end
   e.combat_log={skill=skill,damage=damage,received=received,enemy_action=enemy_action}
   d.rng_state=rng.get_state()

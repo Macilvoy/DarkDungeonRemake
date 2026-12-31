@@ -1,5 +1,10 @@
 # Progress — 2026-12-31
 
+## 2026-12-31 — solo turn resolution
+- Persisted solo initiative ledger with hero/enemy completed counts and next actor. Enemy ambushes now use the same normal turn resolver as later responses, including dodge, intent, limb damage, stamina and critical-state handling. Recover stamina after each actor turn, rather than only after the whole round. Added compact turn and combat-outcome feedback.
+- Regression suite covers opening enemy initiative, dodge, exhaustion, turn ownership and failed save rollback. All eight Lua suites pass locally under luatex. Multi-enemy and party initiative, visual animation and device checks remain outstanding.
+- Critical health PR #4 merged as cd02cc2 after Lua 5.1 CI run 53044768671 passed.
+
 ## 2026-12-31 — critical health and death resistance
 - Centralized all positive adventurer damage: first hit to zero leaves a living critical hero, subsequent damage at zero tests derived death resistance (95% cap); only a failed deathblow creates the memorial and permadeath result. Healing above zero resets the critical state. Simultaneous periodic effects count as one damage event. No save migration.
 - Added critical HP indicators and entry/resistance feedback. Local regressions cover bleeding, combined starvation/poison, enemy strikes, surprise, events, healing, failed saves, memorial, and critical retreat UI. All eight suites passed under luatex. Native visual acceptance and numerical balance not verified.
