@@ -767,19 +767,11 @@ render=function(self)
                     if (e.loot or 0)>0 then expedition_label(self,540,1065,L.t("item.ancient_coin").." x"..e.loot,2.5) end
                     for i,id in ipairs(ids) do expedition_label(self,540,1065-i*52,L.t("item."..id).." x"..e.cargo[id],2.3) end
                 end
-                expedition_button(self,540,245,940,110,L.t("ui.return_refuge"),function()
-                    local ok,err=expedition.close(self.profile)
-                    if ok then self.pack_open=false;self.pack_page=1;self.combat_part=nil;page(self,"hub") else act(ok,err) end
-                end)
+                expedition_label(self,540,245,L.t("ui.swipe_up_to_return"),2.2)
             end
         end
     end
-    if self.page=="town" then
-        button(self,540,68,940,92,L.t("ui.return_refuge"),function() page(self,"hub") end)
-    elseif self.page=="building" then
-        local parent=self.building_parent or "town"
-        button(self,540,68,940,92,L.t(parent=="hub" and "ui.return_refuge" or (parent=="roster" and "ui.return_roster" or "ui.return_town")),function() page(self,parent) end)
-    elseif self.page~="hub" and self.page~="expedition" then label(self,540,45,L.t("ui.swipe_up_to_return"),1.1) end
+    if self.page~="hub" and self.page~="expedition" then label(self,540,45,L.t("ui.swipe_up_to_return"),1.1) end
     if self.notice~="" then
         if self.page=="expedition" then
             box(self,540,335,980,52,vmath.vector4(.08,.045,.025,.96))
@@ -880,6 +872,15 @@ function on_input(self,id,a)
         end
         return true
     end
+    local function close_result()
+        local e=self.profile.expedition
+        if self.page~="expedition" or not e or e.state=="explore" or e.state=="combat" or e.state=="event" then return false end
+        local ok,err=expedition.close(self.profile)
+        if ok then self.pack_open=false;self.pack_page=1;self.combat_part=nil;page(self,"hub")
+        else self.notice=L.t(err);render(self) end
+        return true
+    end
+    if id==hash("name_cancel") and a.pressed and close_result() then return true end
     if id==hash("name_cancel") and a.pressed and self.page~="hub" and self.page~="expedition" then
         if self.page=="hero" and self.hero_slot then self.hero_slot=nil;render(self);return true end
         page(self,self.page=="hero" and "roster" or (self.page=="building" and (self.building_parent or "town") or "hub"))
@@ -894,6 +895,7 @@ function on_input(self,id,a)
             if self.slide_group then carousel.move(self.slide_group,vmath.vector3(),0) end
             if self.page=="hub" then page(self,dy>0 and "roster" or "town")
             elseif self.page=="roster" and dy<0 and living_roster(self)[self.index] then self.hero_tab=1;self.condition_page=1;self.hero_slot=nil;self.hero_item=1;page(self,"hero")
+            elseif dy>0 and self.page=="expedition" then close_result()
             elseif dy>0 and self.page=="hero" and self.hero_slot then self.hero_slot=nil;render(self)
             elseif dy>0 and self.page~="expedition" then page(self,self.page=="hero" and "roster" or (self.page=="building" and (self.building_parent or "town") or "hub")) end
             return true
