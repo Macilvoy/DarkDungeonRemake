@@ -434,6 +434,13 @@
   "surprise.normal": "Normal encounter",
   "ui.new_condition": "New condition",
   "ui.positive_condition": "Positive condition",
-  "ui.action_refused": "Mental breakdown: action refused"
+  "ui.action_refused": "Mental breakdown: action refused",
+  "ui.retreat": "Retreat",
+  "ui.flee": "Attempt escape",
+  "ui.flee_failed": "Escape failed",
+  "ui.expedition_retreated": "Returned from expedition",
+  "ui.retreat_reward_warning": "Keep collected loot and XP; lose half your gold.",
+  "ui.retreat_objective_warning": "No objective rewards or completion credit.",
+  "ui.flee_risk": "Base escape chance:",
+  "error.missing_arms": "Requires an arm"
 }
-

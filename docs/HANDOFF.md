@@ -1,4 +1,9 @@
 # Dark Dungeon Remake — engineering handoff
+
+## Expedition retreat and action availability (continuation)
+- Solo retreats now have a confirmation, distinct result, and transactional extraction: earned XP, held cargo and remaining supplies return, half earned gold is lost, no objective/completion bonus. This immediate extraction is provisional; physical backtracking and cooperative votes are not implemented. Pending loot must be explicitly resolved. Combat escape is a stamina action; a failed attempt consumes the normal turn, a successful attempt ends the expedition without kill credit. Escape formula uses speed, enemy dodge/limb penalties and boss difficulty; displayed chance is the base before mental refusal or status damage.
+- Shared action availability disables unaffordable or arm-dependent skills in the GUI and enforces the same checks in the service. Old ordinary cooldown entries are ignored and cleared on the next accepted turn. Fresh dungeon offers contain 2–3 unique biomes; existing saved offers are preserved.
+- Added transaction, action-gating and mock input regressions. All eight Lua suites passed locally under `luatex --luaonly tests/run.lua`. Defold/device visual acceptance and multiplayer remain open.
 ## Combat stability continuation
 Zero-Mind refusal now forfeits the selected action without granting the extra catch-breath bonus; normal turn recovery and the enemy response still occur. A spell that spends the last Mind executes before breakdown. If status damage leaves insufficient Mind before an action, the hero hesitates without a catch-breath bonus. These are provisional solo-turn rules; multiplayer turn normalization remains unfinished. Combat pack state resets after combat, zero-stock medical supplies are not clickable, and successful exploration supply use clears stale status-damage feedback.
 
@@ -42,7 +47,7 @@ Combat supplies bandage/antidote/salve use a turn; torch/ration exploration only
 - Audit save compatibility, transactional rollback, pending loot loss on advance, death/recruitment routing, building occupancy, gesture conflicts, text clipping, generated localization parity. Remove debug gold grant before release.
 ### P1: core combat completeness
 - Implement explicit turn/initiative state machine, multiple enemies, per-enemy target/anatomy/status/stamina, party turn order, enemy turns and ambush without free damage. Keep simulation independent of GUI.
-- Implement retreat/flee with meaningful consequences and correct expedition result/reward handling. Death's Door and deathblow resistance currently not functional (zero HP kills immediately); define consistent transition, subsequent damage checks, recovery and permadeath, including status damage/traps. Balance values provisional, document decisions.
+- Retreat/flee implemented for solo (provisional extraction rules above); physical backtracking and cooperative retreat remain open. Death's Door and deathblow resistance currently not functional (zero HP kills immediately); define consistent transition, subsequent damage checks, recovery and permadeath, including status damage/traps. Balance values provisional, document decisions.
 - Complete temporary buffs/debuffs, equipment/weapon restrictions, damage types, resistances, enemy weaknesses/AI, limb-dependent actions, enemy reactions and morale where appropriate. Ensure missing limbs remain persistent and never display numerical limb HP.
 - Improve combat feedback (hit/miss/crit, damage source, enemy intent, stamina/Mind costs, status effects), real animations and sound. Test medical supplies, starvation, death, recovery, all skill paths and save/resume.
 ### P2: renderer and UX overhaul

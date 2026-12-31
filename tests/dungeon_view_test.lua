@@ -80,6 +80,11 @@ function M.run()
             animation=nil;callback()
         end
         assert(frame()=="crypt_corridor_01")
+        tap(795,55);assert(self.retreat_confirm)
+        tap(540,1050);assert(not animation and profile.expedition.room==0)
+        tap(285,815);assert(not self.retreat_confirm and profile.expedition.state=="explore")
+        tap(795,55);assert(self.retreat_confirm)
+        on_input(self,"name_cancel",{pressed=true});assert(not self.retreat_confirm)
         tap(540,145);assert(self.pack_open)
         tap(540,1050);assert(not animation and profile.expedition.room==0)
         tap(540,145);assert(not self.pack_open)
@@ -91,9 +96,27 @@ function M.run()
         local old_part=self.combat_part
         tap(540,305)
         assert(self.combat_part~=nil and self.combat_part~=old_part)
+        local previous_stamina=profile.expedition.stamina
+        profile.expedition.stamina=0
+        tap(540,305) -- render the disabled action
+        local previous_turn=profile.expedition.enemy.turn
+        tap(286,220);assert(not animation and profile.expedition.enemy.turn==previous_turn)
+        profile.expedition.stamina=previous_stamina
+        tap(540,305)
         tap(286,220);assert(animation and self.animating)
         finish();assert(not self.animating)
         assert(profile.expedition.combat_log or profile.expedition.state~="combat")
+        -- Confirm escape through the UI, then close the distinct retreat result.
+        if profile.expedition.state=="combat" then
+            tap(795,505);assert(self.retreat_confirm)
+            tap(285,815);assert(not self.retreat_confirm)
+        end
+        profile.expedition.state="explore";profile.expedition.enemy=nil
+        -- Force a render by opening/closing the status panel.
+        tap(785,1785);tap(540,500)
+        tap(795,55);assert(self.retreat_confirm)
+        tap(795,815);assert(profile.expedition.state=="retreat" and not self.retreat_confirm)
+        on_input(self,"name_cancel",{pressed=true});assert(not profile.expedition and self.page=="hub")
     end)
     for _,key in ipairs(global_names) do _G[key]=old[key] end
     save.save=old_save;save.load=old_load
