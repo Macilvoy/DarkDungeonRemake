@@ -1005,6 +1005,16 @@ end
 function on_input(self,id,a)
     if not self.page then return end
     if self.animating then return true end
+    if self.condition_notice and self.page=="expedition" then
+        if id==hash("touch") and a.pressed then self.x=a.x;self.y=a.y end
+        if id==hash("touch") and a.released and self.x then
+            local x,y=self.x,self.y;self.x=nil
+            if math.abs(a.x-x)<35 and math.abs(a.y-y)<35 then
+                for _,b in ipairs(self.buttons) do if gui.pick_node(b.node,x,y) and gui.pick_node(b.node,a.x,a.y) then b.fn();break end end
+            end
+        end
+        return true
+    end
     if self.dismiss_id then
         if id==hash("name_cancel") and a.pressed then self.dismiss_id=nil;render(self) end
         if id==hash("touch") and a.pressed then self.x=a.x;self.y=a.y end
