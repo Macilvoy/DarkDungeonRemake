@@ -1,0 +1,105 @@
+name: Defold visual smoke
+on:
+  pull_request:
+    paths:
+      - 'screens/**'
+      - 'systems/dungeon_view.lua'
+      - 'systems/corridor_renderer.lua'
+      - 'assets/**'
+      - 'tools/ci/visual_fixture.lua'
+      - '.github/workflows/visual-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Install native smoke dependencies
+        run: sudo apt-get update -qq && sudo apt-get install -y xvfb xdotool imagemagick libgl1-mesa-dri libopenal1
+      - name: Download pinned Defold 1.14.2 Bob
+        run: |
+          curl -fsSL --retry 3 https://github.com/defold/defold/releases/download/1.14.2/bob.jar -o "$RUNNER_TEMP/bob.jar"
+          echo "360254ced485cd1ed35c56143acefc3954ee3753745e110699643c9fc9cdf7c9  $RUNNER_TEMP/bob.jar" | sha256sum --check
+      - name: Prepare isolated visual fixture
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          # The fixture is injected into this ephemeral checkout only. Disable
+          # unused Poki extension here to test the stock Linux engine locally.
+          p=Path("game.project")
+          p.write_text("\n".join(x for x in p.read_text().splitlines() if not x.startswith("dependencies#"))+"\n")
+          p=Path("screens/character_selection/character_selection.gui_script")
+          s=p.read_text()
+          old="local profile, err = save_service.load()"
+          assert old in s
+          p.write_text(s.replace(old,'local profile, err = require("tools.ci.visual_fixture").create(), nil',1))
+          p=Path("screens/company_refuge/company_refuge.gui_script")
+          s=p.read_text()
+          old="local dynamic=draw_corridor(self,data,n,false)"
+          assert old in s
+          s=s.replace(old,old+'\n    print("VISUAL_FRAME",e.state,tostring(dynamic),e.room,e.turns and e.turns.hero or 0)',1)
+          old="function on_input(self,id,a)"
+          assert old in s
+          p.write_text(s.replace(old,old+'\n    if id==hash("touch") and (a.pressed or a.released) then print("VISUAL_INPUT",a.x,a.y,tostring(a.pressed),tostring(a.released)) end',1))
+          PY
+      - name: Build native bundle
+        run: java -jar "$RUNNER_TEMP/bob.jar" --platform x86_64-linux --variant debug --bundle-output "$RUNNER_TEMP/dark-dungeon" resolve build bundle
+      - name: Run portrait renderer under Xvfb and capture screens
+        run: |
+          mkdir -p visual-artifacts
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export ALSOFT_DRIVERS=null
+          find "$RUNNER_TEMP/dark-dungeon" -type f -printf '%p %m\n'
+          app=$(find "$RUNNER_TEMP/dark-dungeon" -type f -executable -print -quit)
+          test -n "$app"
+          echo "Launching $app"
+          file "$app"
+          export APP="$app"
+          xvfb-run -a -s "-screen 0 1280x2160x24" bash -eu -o pipefail <<'SH'
+          "$APP" > visual-artifacts/engine.log 2>&1 &
+          pid=$!
+          trap 'status=$?; kill "$pid" 2>/dev/null || true; cat visual-artifacts/engine.log; exit "$status"' EXIT
+          for i in $(seq 1 30); do
+            window=$(xdotool search --onlyvisible --pid "$pid" 2>/dev/null | head -1 || true)
+            if test -n "$window" && grep -Eq 'VISUAL_FRAME[[:space:]]+explore[[:space:]]+true' visual-artifacts/engine.log; then break; fi
+            kill -0 "$pid"; sleep 1
+          done
+          test -n "$window"
+          grep -Eq 'VISUAL_FRAME[[:space:]]+explore[[:space:]]+true' visual-artifacts/engine.log
+          sleep 1
+          import -window "$window" visual-artifacts/01-exploration.png
+          eval "$(xdotool getwindowgeometry --shell "$window")"
+          x=$((WIDTH / 2)); y=$((HEIGHT * 45 / 100))
+          xdotool windowfocus --sync "$window"
+          xdotool mousemove --window "$window" "$x" "$y"
+          sleep .2
+          xdotool mousedown 1; sleep .2; xdotool mouseup 1
+          sleep 2
+          import -window "$window" visual-artifacts/02-step.png
+          grep -Eq 'VISUAL_FRAME[[:space:]]+explore[[:space:]]+true[[:space:]]+1' visual-artifacts/engine.log
+          xdotool mousemove --window "$window" "$((WIDTH * 26 / 100))" "$((HEIGHT * 86 / 100))"
+          sleep .2
+          xdotool mousedown 1; sleep .2; xdotool mouseup 1
+          sleep 2
+          import -window "$window" visual-artifacts/03-combat.png
+          grep -Eq 'VISUAL_FRAME[[:space:]]+combat[[:space:]]+true' visual-artifacts/engine.log
+          xdotool mousemove --window "$window" "$((WIDTH * 74 / 100))" "$((HEIGHT * 89 / 100))"
+          sleep .2
+          xdotool mousedown 1; sleep .2; xdotool mouseup 1
+          sleep 2
+          import -window "$window" visual-artifacts/04-combat-action.png
+          grep -Eq 'VISUAL_FRAME[[:space:]]+combat[[:space:]]+true[[:space:]]+2[[:space:]]+1' visual-artifacts/engine.log
+          ! grep -q 'ERROR:SCRIPT' visual-artifacts/engine.log
+          SH
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-portrait-screens
+          path: visual-artifacts/

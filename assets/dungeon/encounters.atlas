@@ -1,0 +1,32 @@
+images { image: "/assets/dungeon/encounters/boss_caverns.png" }
+images { image: "/assets/dungeon/encounters/boss_crypt.png" }
+images { image: "/assets/dungeon/encounters/boss_sewers.png" }
+images { image: "/assets/dungeon/encounters/boss_woods.png" }
+images { image: "/assets/dungeon/encounters/camp.png" }
+images { image: "/assets/dungeon/encounters/cave_bat.png" }
+images { image: "/assets/dungeon/encounters/cave_crawler.png" }
+images { image: "/assets/dungeon/encounters/chest.png" }
+images { image: "/assets/dungeon/encounters/crypt_guardian.png" }
+images { image: "/assets/dungeon/encounters/cursed_object.png" }
+images { image: "/assets/dungeon/encounters/exit.png" }
+images { image: "/assets/dungeon/encounters/locked_door.png" }
+images { image: "/assets/dungeon/encounters/merchant.png" }
+images { image: "/assets/dungeon/encounters/plague_rat.png" }
+images { image: "/assets/dungeon/encounters/rear_knight.png" }
+images { image: "/assets/dungeon/encounters/rear_mage.png" }
+images { image: "/assets/dungeon/encounters/rear_rogue.png" }
+images { image: "/assets/dungeon/encounters/relic.png" }
+images { image: "/assets/dungeon/encounters/restless_dead.png" }
+images { image: "/assets/dungeon/encounters/sewer_abomination.png" }
+images { image: "/assets/dungeon/encounters/shrine.png" }
+images { image: "/assets/dungeon/encounters/status_bleeding.png" }
+images { image: "/assets/dungeon/encounters/status_hunger.png" }
+images { image: "/assets/dungeon/encounters/status_infection.png" }
+images { image: "/assets/dungeon/encounters/status_poisoned.png" }
+images { image: "/assets/dungeon/encounters/stranger.png" }
+images { image: "/assets/dungeon/encounters/thorn_beast.png" }
+images { image: "/assets/dungeon/encounters/trap.png" }
+images { image: "/assets/dungeon/encounters/woodland_horror.png" }
+margin: 2
+extrude_borders: 2
+inner_padding: 2

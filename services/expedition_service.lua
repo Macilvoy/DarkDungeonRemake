@@ -32,10 +32,43 @@ local function copy(v)
  if type(v)~="table" then return v end
  local t={} for k,x in pairs(v) do t[k]=copy(x) end return t
 end
+-- Record conditions acquired during an expedition as presentation history.
+-- Context is the encounter/action type, not a speculative exact cause.
+local function condition_snapshot(hero)
+ local result={}
+ if not hero then return result end
+ for _,category in ipairs({"injuries","negative_quirks","positive_quirks","afflictions"}) do
+  for _,id in ipairs(hero[category] or {}) do result[category..":"..id]=true end
+ end
+ for id,part in pairs(hero.body_parts or {}) do if part.missing then result["missing:"..id]=true end end
+ return result
+end
+local function record_conditions(previous,draft)
+ local before,after=previous.expedition,draft.expedition
+ if not before or not after or before.character_id~=after.character_id then return end
+ local known=condition_snapshot(M.character(previous))
+ local gained={}
+ for key in pairs(condition_snapshot(M.character(draft))) do
+  if not known[key] then gained[#gained+1]=key end
+ end
+ if #gained==0 then return end
+ table.sort(gained)
+ local source=before.state=="combat" and "combat" or before.state=="event" and "event" or "exploration"
+ local detail=source=="combat" and before.enemy and before.enemy.id or source=="event" and before.event or nil
+ if source=="exploration" and after.state=="combat" and after.surprise=="hero_surprised" then
+  source="combat";detail=after.enemy and after.enemy.id
+ end
+ after.condition_history=after.condition_history or {}
+ for _,key in ipairs(gained) do
+  local category,id=key:match("^([^:]+):(.+)$")
+  after.condition_history[#after.condition_history+1]={category=category,id=id,room=after.room,source=source,detail=detail}
+ end
+end
 local function change(p,fn)
  local d=copy(p)
  local ok,err=fn(d)
  if not ok then return false,err end
+ record_conditions(p,d)
  if not save.save(d) then return false,"error.save_failed" end
  for k in pairs(p) do p[k]=nil end
  for k,v in pairs(d) do p[k]=v end

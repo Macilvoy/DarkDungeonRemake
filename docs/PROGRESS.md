@@ -1,4 +1,9 @@
-# Progress — 2026-12-31
+# Progress — 2027-01-01
+
+## 2027-01-01 — projected dungeon and combat visuals
+- Procedural textured first-person corridors for all four biomes; tile-space perspective, depth fog, torch visibility, stop-at-junction/door/exit rules, camera travel and darkness eye markers. Original class-specific rear heroes, enemy/prop sprites, and status icon atlas.
+- Class and enemy silhouettes now appear separately in fight scenes with attack, reaction, evasion and defeat feedback. New condition reveal and persistent acquisition history; separate paginated results and loot. All eight Lua suites pass locally. Added a native portrait smoke workflow; native and device validation remain a distinct acceptance requirement.
+- Art remains original low-poly placeholder work. Free-turn branching geometry, backtracking, richer rooms, rigged art, sound, party presentation and device polish remain.
 
 ## 2026-12-31 — solo turn resolution
 - Persisted solo initiative ledger with hero/enemy completed counts and next actor. Enemy ambushes now use the same normal turn resolver as later responses, including dodge, intent, limb damage, stamina and critical-state handling. Recover stamina after each actor turn, rather than only after the whole round. Added compact turn and combat-outcome feedback.

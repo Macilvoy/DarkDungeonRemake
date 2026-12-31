@@ -1,5 +1,6 @@
 local expedition=require("services.expedition_service")
 local dungeon_view=require("systems.dungeon_view")
+local corridor=require("systems.corridor_renderer")
 local company_view=require("systems.company_view")
 local town_view=require("systems.town_view")
 local inventory=require("services.inventory_service")
@@ -128,7 +129,72 @@ local function expedition_meter(self,x,y,w,value,maximum,color)
     local filled=w*math.max(0,math.min(1,value/math.max(1,maximum)))
     if filled>0 then box(self,x-(w-filled)*.5,y,filled,13,color) end
 end
-local function scene_node(self,e)
+-- Texture IDs are scoped to this GUI scene. Keep two reusable buffers so
+-- animated steps can use a smaller raster without reallocating the full view.
+local function draw_corridor(self,scene,node,moving)
+    local id=moving and "corridor_motion" or "corridor_view"
+    local w,h=moving and 144 or corridor.width,moving and 160 or corridor.height
+    local key=table.concat({scene.biome,scene.light,scene.room,scene.step,scene.end_z,scene.terminal},":")
+    self.corridor_textures=self.corridor_textures or {}
+    self.corridor_keys=self.corridor_keys or {}
+    if self.corridor_keys[id]~=key then
+        local rgb=corridor.render(scene,w,h)
+        local ok,result
+        if self.corridor_textures[id] then
+            ok=pcall(gui.set_texture_data,id,w,h,"rgb",rgb,true)
+        else
+            ok,result=pcall(gui.new_texture,id,w,h,"rgb",rgb,true)
+            ok=ok and result==true
+            if ok then self.corridor_textures[id]=true end
+        end
+        if not ok then
+            -- Safe degraded presentation on platforms that cannot allocate a
+            -- runtime texture. Gameplay remains available; no nested portals.
+            gui.set_texture(node,"crypt");gui.play_flipbook(node,"crypt_corridor_01")
+            local shade=scene.light==0 and 0 or .24*scene.light/100;gui.set_color(node,vmath.vector4(shade,shade*.92,shade*.8,1))
+            return false
+        end
+        self.corridor_keys[id]=key
+    end
+    gui.set_texture(node,id)
+    gui.set_color(node,vmath.vector4(1,1,1,1))
+    gui.set_size_mode(node,gui.SIZE_MODE_MANUAL)
+    gui.set_size(node,vmath.vector3(dungeon_view.width,dungeon_view.height,0))
+    return true
+end
+local function sprite_node(self,clip,frame,x,y,w,h,color)
+    local n=image(self,"encounters",frame,x,y,w,h,color)
+    gui.set_parent(n,clip,true)
+    return n
+end
+local function eye_height(frame)
+    if frame=="cave_crawler" or frame=="plague_rat" or frame=="thorn_beast" then return .77 end
+    if frame=="boss_caverns" then return .98 end
+    if frame=="cave_bat" then return 1.76 end
+    return 1.9
+end
+local function position_object(record,object,data)
+    local z=object.z
+    if z<.55 then gui.set_enabled(record.node,false);if record.eye2 then gui.set_enabled(record.eye2,false) end;return end
+    gui.set_enabled(record.node,true)
+    if record.eye2 then
+        gui.set_enabled(record.eye2,true)
+        local f=dungeon_view.width*dungeon_view.focal
+        local y=dungeon_view.y+f*(eye_height(object.frame)-dungeon_view.eye)/z
+        local gap=f*.075/z;local size=math.max(3,f*.033/z)
+        gui.set_position(record.node,vmath.vector3(-gap,y-dungeon_view.y,0))
+        gui.set_position(record.eye2,vmath.vector3(gap,y-dungeon_view.y,0))
+        gui.set_size(record.node,vmath.vector3(size,size*.65,0))
+        gui.set_size(record.eye2,vmath.vector3(size,size*.65,0))
+        return
+    end
+    local p=dungeon_view.project(z,object.boss and 1.22 or 1)
+    local shade=dungeon_view.object_shade(data,z)
+    gui.set_position(record.node,vmath.vector3(p.x-dungeon_view.x,p.y-dungeon_view.y,0))
+    gui.set_size(record.node,vmath.vector3(p.width,p.height,0))
+    gui.set_color(record.node,vmath.vector4(shade,shade*.89,shade*.77,1))
+end
+local function scene_node(self,e,c)
     local v=dungeon_view
     box(self,v.x,v.y,v.width+8,v.height+8,vmath.vector4(.28,.23,.17,1))
     local clip=box(self,v.x,v.y,v.width,v.height,vmath.vector4(1,1,1,1))
@@ -136,66 +202,57 @@ local function scene_node(self,e)
     gui.set_clipping_visible(clip,false)
     local n=box(self,v.x,v.y,v.width,v.height,vmath.vector4(1,1,1,1))
     gui.set_parent(n,clip,true)
-    gui.set_texture(n,"crypt")
-    gui.play_flipbook(n,dungeon_view.frame(e))
-    gui.set_size_mode(n,gui.SIZE_MODE_MANUAL)
-    gui.set_size(n,vmath.vector3(v.width,v.height,0))
-    if e.state~="combat" then
-        local light=e.torch or 100
-        local shade=.12+.88*light/100
-        gui.set_color(n,vmath.vector4(shade,shade,shade,1))
-        -- Nested perspective portals use the existing textured corridor atlas.
-        -- Parent all depth layers to the travel animation root.
-        for _,layer in ipairs(dungeon_view.layers(e)) do
-            local p=layer
-            local tint=vmath.vector4(p.brightness,p.brightness,p.brightness,1)
-            local portal=image(self,"crypt",dungeon_view.frame(e),p.x,1050,p.width,p.height,tint)
-            gui.set_parent(portal,n,true)
-        end
-        local visible=dungeon_view.visible(e)
-        for i=#visible,1,-1 do
-            local tile=visible[i]
-            local projection=dungeon_view.project(tile.distance)
-            local scale=projection.scale
-            local y=projection.y
-            local enemy=tile.kind=="combat" or tile.kind=="boss"
-            local function detail(x,dy,w,h,color)
-                local child=box(self,540+x*scale,y+dy*scale,w*scale,h*scale,color)
-                gui.set_parent(child,n,true)
-            end
-            if light==0 then
-                if enemy then
-                    detail(-14,70,9,5,vmath.vector4(.95,.12,.08,1))
-                    detail(14,70,9,5,vmath.vector4(.95,.12,.08,1))
+    local data=v.scene(e,0)
+    local dynamic=draw_corridor(self,data,n,false)
+    self.expedition_scene={background=n,objects={},dynamic=dynamic,combat=e.state=="combat",light=data.light}
+    local current=self.expedition_scene
+    if e.state=="combat" then
+        local light=.58+.42*data.light/100
+        local foe_h=e.enemy.boss and 570 or 500
+        current.enemy=sprite_node(self,clip,v.enemy_frame(e.enemy.id),720,1090,foe_h*.75,foe_h,vmath.vector4(light,light*.91,light*.80,1))
+        current.hero=sprite_node(self,clip,v.hero_frame(c.class),305,980,495,660,vmath.vector4(light,light*.93,light*.85,1))
+        current.hero_origin=vmath.vector3(305-v.x,980-v.y,0)
+        current.enemy_origin=vmath.vector3(720-v.x,1090-v.y,0)
+        current.hero_tint=vmath.vector4(light,light*.93,light*.85,1)
+        current.enemy_tint=vmath.vector4(light,light*.91,light*.80,1)
+    else
+        -- Painter's order, farthest to nearest. Corridor walls and terminal
+        -- planes are already projected by the ray caster; objects behind a
+        -- closed door or junction never appear in the scene list.
+        for i=#data.objects,1,-1 do
+            local o=data.objects[i]
+            local record
+            if data.light==0 then
+                if o.enemy and o.distance==1 then
+                    local one=box(self,540,1050,6,4,vmath.vector4(.94,.09,.04,1))
+                    local two=box(self,540,1050,6,4,vmath.vector4(.94,.09,.04,1))
+                    gui.set_parent(one,clip,true);gui.set_parent(two,clip,true)
+                    record={node=one,eye2=two}
                 end
-            elseif tile.kind~="empty" then
-                local fade=math.max(.12,shade*scale)
-                local dark=vmath.vector4(.12*fade,.10*fade,.08*fade,1)
-                if enemy then
-                    local large=tile.kind=="boss" and 1.5 or 1
-                    detail(0,55,62*large,100*large,dark)
-                    detail(0,126,42*large,42*large,dark)
-                    detail(-42,42,18,85,dark)
-                    detail(42,42,18,85,dark)
-                    detail(-17,-25,23,70,dark)
-                    detail(17,-25,23,70,dark)
-                    detail(-10,128,5,4,vmath.vector4(.8*fade,.15*fade,.08,1))
-                    detail(10,128,5,4,vmath.vector4(.8*fade,.15*fade,.08,1))
-                elseif tile.kind=="chest" then
-                    detail(0,-30,110,58,dark)
-                    detail(0,-8,105,5,vmath.vector4(.45*fade,.32*fade,.15*fade,1))
-                elseif tile.kind=="junction" or tile.kind=="exit" or tile.kind=="locked_door" then
-                    detail(0,65,135,250,dark)
-                elseif tile.kind~="trap" then
-                    detail(0,25,55,120,dark)
-                end
+            else
+                record={node=sprite_node(self,clip,o.frame,540,1050,1,1,vmath.vector4(1,1,1,1))}
             end
+            if record then current.objects[o.id]=record;position_object(record,o,data) end
         end
     end
     return n
 end
+local function travel_frame(self,progress)
+    local current=self.expedition_scene
+    if not current then return end
+    local data=dungeon_view.scene(self.profile.expedition,progress)
+    if current.dynamic then draw_corridor(self,data,current.background,true) end
+    local active={}
+    for _,o in ipairs(data.objects) do
+        local record=current.objects[o.id]
+        if record then position_object(record,o,data);active[o.id]=true end
+    end
+    for id,record in pairs(current.objects) do
+        if not active[id] then gui.set_enabled(record.node,false);if record.eye2 then gui.set_enabled(record.eye2,false) end end
+    end
+end
 local function page(self,name)
-    if name~="expedition" then self.condition_notice=nil;self.combat_pack=false;self.retreat_confirm=false end
+    if name~="expedition" then self.condition_notice=nil;self.combat_pack=false;self.retreat_confirm=false;self.result_tab=nil;self.result_page=nil end
     if name=="building" then self.recovery_index=1;self.treatment_index=1;self.shop_index=1;self.shop_character=1 end
     if name=="building" and self.page~="building" then self.building_parent=self.page end
     self.dismiss_id=nil
@@ -249,6 +306,7 @@ local function character(self,c,show_conditions)
     self.slide_first=first
 end
 render=function(self)
+    self.expedition_scene=nil;self.urgent_nodes=nil;self.condition_reveal_node=nil
     if self.slide_group then
         for i=self.slide_first,self.slide_last do gui.set_parent(self.nodes[i],nil,true) end
     end
@@ -368,17 +426,17 @@ render=function(self)
                 button(self,140+(i-1)*265,1510,250,80,L.t(key)..(self.hero_tab==i and " *" or ""),function() self.hero_tab=tab;self.hero_slot=nil;render(self) end)
             end
             if self.hero_tab==1 then
-                label(self,540,1390,health_label(c,st.max_health).." | "..L.t("ui.mind")..c.survival.mind.."/"..st.max_mind,1.4)
+                fitted_label(self,540,1390,health_label(c,st.max_health).." | "..L.t("ui.mind")..c.survival.mind.."/"..st.max_mind,2.5,960)
                 label(self,540,1320,L.t("ui.stress")..c.survival.stress..L.t("ui.hunger")..c.survival.hunger,1.4)
                 label(self,540,1250,L.t("ui.unrealized_xp")..c.experience.."/"..progression.required(c.level),1.4)
                 local keys={}
                 for k in pairs(st.attributes) do keys[#keys+1]=k end
                 table.sort(keys)
-                for i,k in ipairs(keys) do label(self,280,1150-(i-1)*65,L.t("stat."..k).." "..st.attributes[k],1.25) end
+                for i,k in ipairs(keys) do fitted_label(self,265,1150-(i-1)*65,L.t("stat."..k).." "..st.attributes[k],2.25,450) end
                 keys={}
                 for k,v in pairs(st) do if type(v)=="number" and k~="max_health" and k~="max_mind" then keys[#keys+1]=k end end
                 table.sort(keys)
-                for i,k in ipairs(keys) do label(self,800,1150-(i-1)*55,L.t("stat."..k).." "..st[k],1.05) end
+                for i,k in ipairs(keys) do fitted_label(self,805,1150-(i-1)*55,L.t("stat."..k).." "..st[k],1.95,450) end
             elseif self.hero_tab==2 then
                 local entries={}
                 for _,category in ipairs({"injuries","negative_quirks","afflictions","positive_quirks"}) do
@@ -401,7 +459,7 @@ render=function(self)
                         label(self,540,y-48,L.t("ui."..entry.category),1.05)
                         local key="condition_desc."..entry.id
                         local description=L.t(key)
-                        label(self,540,y-95,description==key and L.t("ui.condition_description_unknown") or description,1.15)
+                        fitted_label(self,540,y-95,description==key and L.t("ui.condition_description_unknown") or description,2.05,900)
                     end
                 end
                 if #entries==0 then label(self,540,950,L.t("ui.no_conditions"),1.5) end
@@ -762,13 +820,27 @@ render=function(self)
                     if (c.body_parts or {})[part] and c.body_parts[part].missing then conditions[#conditions+1]="missing_"..part end
                 end
                 local urgent={}
-                for _,id in ipairs(conditions) do
-                    if id=="bleeding" or id=="poisoned" or id=="infection" or id=="hunger" then urgent[#urgent+1]=L.t("content."..id) end
+                for _,id in ipairs({"bleeding","poisoned","infection","hunger"}) do
+                    for _,value in ipairs(conditions) do
+                        if value==id then urgent[#urgent+1]=id;break end
+                    end
                 end
-                local status=#urgent>0 and table.concat(urgent," / ") or L.t("ui.status_effects")
-                expedition_button(self,785,1785,500,62,status.." ("..#conditions..")",function()
+                local function show_status()
                     self.status_open=not self.status_open;self.status_page=1;render(self)
-                end)
+                end
+                box(self,785,1785,500,62,vmath.vector4(.28,.23,.17,1))
+                local status_bg=box(self,785,1785,496,58,panel)
+                self.buttons[#self.buttons+1]={node=status_bg,fn=show_status}
+                local status=L.t("ui.status_effects").." ("..#conditions..")"
+                if #urgent==0 then expedition_label(self,785,1785,status,2.6,460)
+                else
+                    expedition_label(self,665,1785,status,2.4,220)
+                    self.urgent_nodes={}
+                    for i,id in ipairs(urgent) do
+                        local node=image(self,"encounters","status_"..id,805+(i-1)*55,1785,47,47)
+                        self.urgent_nodes[#self.urgent_nodes+1]={node=node,color={1,1,1}}
+                    end
+                end
                 if self.status_open then
                     local pages=math.max(1,math.ceil(#conditions/5))
                     self.status_page=math.max(1,math.min(pages,self.status_page or 1))
@@ -796,7 +868,7 @@ render=function(self)
                 expedition_label(self,540,1638,objective,2.2)
                 expedition_label(self,540,1595,e.state=="combat" and (L.t("ui.your_turn").." "..expedition.hero_turn_number(e).." | "..L.t("ui.stamina").." "..(e.stamina or st.max_stamina).."/"..st.max_stamina) or (L.t("ui.torch").." "..(e.torch or 100).."/100"),2.2)
                 if not self.status_open then
-                local scene=scene_node(self,e)
+                local scene=scene_node(self,e,c)
                 expedition_label(self,260,458,L.t("ui.room").." "..e.room,2.3,460)
                 expedition_label(self,820,458,L.t("ui.hunger").." "..c.survival.hunger.."/100",2.3,460)
                 if e.state=="event" then
@@ -844,12 +916,12 @@ render=function(self)
                         local function advance(approach)
                             if self.animating then return end
                             self.animating=true
-                            -- Visual travel first; exactly one service call when the step ends.
-                            gui.animate(scene,gui.PROP_SCALE,vmath.vector3(1.16,1.16,1),
-                                gui.EASING_INQUAD,dungeon_view.step_duration,0,function()
-                                    self.animating=false
-                                    act(expedition.advance(self.profile,approach))
-                                end)
+                            -- Move the perspective camera by one complete tile.
+                            -- No simulation mutation until the animation finishes.
+                            self.travel={elapsed=0,next_frame=0,finish=function()
+                                self.animating=false
+                                act(expedition.advance(self.profile,approach))
+                            end}
                         end
                         self.buttons[#self.buttons+1]={node=scene,fn=advance}
                         expedition_button(self,285,268,450,105,L.t("ui.advance"),advance)
@@ -871,14 +943,13 @@ render=function(self)
                             local w=wounds[i]
                             summary[#summary+1]=L.t(w.missing and "ui.missing_limb" or "ui.damaged_limb").." "..L.t("part."..w.part)
                         end
-                        box(self,540,575,960,122,vmath.vector4(.045,.035,.025,.92))
+                        box(self,540,600,960,94,vmath.vector4(.045,.035,.025,.92))
                         for i=1,#summary,2 do
-                            expedition_label(self,540,604-(i-1)*26,summary[i]..(summary[i+1] and (" | "..summary[i+1]) or ""),2.0,900)
+                            expedition_label(self,540,620-(i-1)*21,summary[i]..(summary[i+1] and (" | "..summary[i+1]) or ""),2.0,900)
                         end
                     end
-                    if e.refused_action then expedition_label(self,540,475,L.t("ui.action_refused"),2.7,940) end
                     if e.combat_log then
-                        local result=e.combat_log.skill=="flee" and (L.t("ui.flee_failed").." | ") or e.combat_log.skill=="opening_enemy" and (L.t("surprise.hero_surprised").." | ") or ""
+                        local result=e.refused_action and (L.t("ui.action_refused").." | ") or e.combat_log.skill=="flee" and (L.t("ui.flee_failed").." | ") or e.combat_log.skill=="opening_enemy" and (L.t("surprise.hero_surprised").." | ") or ""
                         local action=e.combat_log.enemy_action
                         local outcome=action and action~="none" and (" | "..L.t("combat_outcome."..action)) or ""
                         expedition_label(self,540,397,result..L.t("ui.damage_dealt").." "..e.combat_log.damage.." | "..L.t("ui.damage_received").." "..e.combat_log.received..outcome,2.3)
@@ -914,11 +985,44 @@ render=function(self)
                         local function perform()
                             if self.animating then return end
                             self.animating=true
-                            gui.animate(scene,gui.PROP_COLOR,vmath.vector4(1,.72,.60,1),
-                                gui.EASING_OUTQUAD,.15,0,function()
+                            local parts=self.expedition_scene
+                            local strike=skill~="catch_breath" and skill~="guard" and skill~="evade" and skill~="meditate" and skill~="ward"
+                            local target=strike and vmath.vector3(365-dungeon_view.x,1045-dungeon_view.y,0) or vmath.vector3(292-dungeon_view.x,965-dungeon_view.y,0)
+                            gui.animate(parts.hero,gui.PROP_POSITION,target,gui.EASING_OUTQUAD,.16,0,function()
+                                local ok,err=expedition.attack(self.profile,self.combat_part,skill)
+                                local result=self.profile.expedition
+                                local log=ok and result.combat_log
+                                local function finish_action()
                                     self.animating=false
-                                    act(expedition.attack(self.profile,self.combat_part,skill))
-                                end)
+                                    act(ok,err)
+                                end
+                                local function enemy_response()
+                                    if not log or log.received<=0 then finish_action();return end
+                                    -- Enemy closes distance for its response, followed by
+                                    -- a hero impact flash. No second simulation call.
+                                    gui.animate(parts.enemy,gui.PROP_POSITION,vmath.vector3(parts.enemy_origin.x-45,parts.enemy_origin.y-38,0),gui.EASING_OUTQUAD,.14,0,function()
+                                        gui.set_position(parts.enemy,parts.enemy_origin)
+                                        gui.set_color(parts.hero,vmath.vector4(1,.35,.27,1))
+                                        gui.animate(parts.hero,gui.PROP_POSITION,parts.hero_origin,gui.EASING_OUTQUAD,.18,0,finish_action)
+                                    end)
+                                end
+                                gui.set_position(parts.hero,parts.hero_origin)
+                                if log and log.damage>0 then
+                                    gui.set_color(parts.enemy,vmath.vector4(1,.42,.31,1))
+                                    if result.state=="explore" then
+                                        gui.animate(parts.enemy,gui.PROP_COLOR,vmath.vector4(.55,.18,.12,0),gui.EASING_OUTQUAD,.24,0,finish_action)
+                                    else
+                                        gui.set_position(parts.enemy,vmath.vector3(parts.enemy_origin.x+28,parts.enemy_origin.y+15,0))
+                                        gui.animate(parts.enemy,gui.PROP_POSITION,parts.enemy_origin,gui.EASING_OUTQUAD,.18,0,function()
+                                            gui.set_color(parts.enemy,parts.enemy_tint)
+                                            enemy_response()
+                                        end)
+                                    end
+                                elseif log and log.enemy_action=="dodged" then
+                                    gui.set_position(parts.hero,vmath.vector3(parts.hero_origin.x-30,parts.hero_origin.y,0))
+                                    gui.animate(parts.hero,gui.PROP_POSITION,parts.hero_origin,gui.EASING_OUTQUAD,.16,0,finish_action)
+                                else enemy_response() end
+                            end)
                         end
                         expedition_button(self,i%2==1 and 286 or 794,220-math.floor((i-1)/2)*80,486,72,title,available and perform or nil)
                     end
@@ -954,9 +1058,53 @@ render=function(self)
                 if e.state=="victory" or e.state=="retreat" then
                     expedition_label(self,540,1260,L.t("ui.gold").." "..(e.reward_gold or (e.gold+20)),3.1)
                     expedition_label(self,540,1160,L.t("ui.unrealized_xp")..(e.reward_xp or (e.xp+40)),2.8)
+                    -- Loot and condition history share a bounded result card.
+                    -- Large cargo/condition lists never overlap return controls.
+                end
+                self.result_tab=self.result_tab or (e.state=="death" and "conditions" or "loot")
+                local function show_tab(tab)
+                    self.result_tab=tab;self.result_page=1;render(self)
+                end
+                if e.state~="death" then
+                    expedition_button(self,285,1040,450,78,L.t("ui.result_loot"),function() show_tab("loot") end)
+                    expedition_button(self,795,1040,450,78,L.t("ui.result_conditions"),function() show_tab("conditions") end)
+                else
+                    expedition_label(self,540,1040,L.t("ui.result_conditions"),3.0)
+                end
+                local entries={}
+                if self.result_tab=="conditions" or e.state=="death" then
+                    for _,record in ipairs(e.condition_history or {}) do
+                        local def=definitions[record.category] and definitions[record.category][record.id]
+                        local name=record.category=="missing" and (L.t("ui.missing_limb").." "..L.t("part."..record.id)) or def and L.content(def.name) or record.id
+                        local context=L.t("ui.condition_context_"..record.source).." | "..L.t("ui.room").." "..(record.room or 0)
+                        if record.detail then
+                            local key=(record.source=="combat" and "enemy." or "event.")..record.detail
+                            local translated=L.t(key)
+                            if translated~=key then context=context.." | "..translated end
+                        end
+                        entries[#entries+1]={name=name,context=context}
+                    end
+                else
                     local ids={} for id,count in pairs(e.cargo or {}) do if count>0 then ids[#ids+1]=id end end;table.sort(ids)
-                    if (e.loot or 0)>0 then expedition_label(self,540,1065,L.t("item.ancient_coin").." x"..e.loot,2.5) end
-                    for i,id in ipairs(ids) do expedition_label(self,540,1065-i*52,L.t("item."..id).." x"..e.cargo[id],2.3) end
+                    if (e.loot or 0)>0 then entries[#entries+1]={name=L.t("item.ancient_coin").." x"..e.loot} end
+                    for _,id in ipairs(ids) do entries[#entries+1]={name=L.t("item."..id).." x"..e.cargo[id]} end
+                end
+                local pages=math.max(1,math.ceil(#entries/5))
+                self.result_page=math.max(1,math.min(pages,self.result_page or 1))
+                box(self,540,701,970,560,vmath.vector4(.075,.055,.040,1))
+                if #entries==0 then expedition_label(self,540,700,L.t("ui.result_empty"),2.7,920) end
+                for i=1,5 do
+                    local row=entries[(self.result_page-1)*5+i]
+                    if row then
+                        local y=920-(i-1)*100
+                        expedition_label(self,540,y,row.name,2.7,900)
+                        if row.context then expedition_label(self,540,y-43,row.context,2.1,900) end
+                    end
+                end
+                if pages>1 then
+                    expedition_button(self,285,365,330,70,"<",function() self.result_page=math.max(1,self.result_page-1);render(self) end)
+                    expedition_label(self,540,365,self.result_page.."/"..pages,2.5,150)
+                    expedition_button(self,795,365,330,70,">",function() self.result_page=math.min(pages,self.result_page+1);render(self) end)
                 end
                 expedition_label(self,540,245,L.t("ui.swipe_up_to_return"),2.2)
             end
@@ -966,10 +1114,13 @@ render=function(self)
     if self.page=="expedition" and self.condition_notice and #self.condition_notice>0 then
         local entry=self.condition_notice[1]
         self.buttons={}
-        box(self,540,960,1080,1920,vmath.vector4(0,0,0,.72))
+        box(self,540,960,1080,1920,vmath.vector4(0,0,0,.84))
         box(self,540,960,980,460,entry.positive and vmath.vector4(.07,.16,.10,.99) or vmath.vector4(.19,.045,.035,.99))
         expedition_label(self,540,1110,L.t(entry.positive and "ui.positive_condition" or "ui.new_condition"),2.2,940)
-        expedition_label(self,540,1010,entry.name,3.6,940)
+        local reveal=expedition_label(self,540,1010,entry.name,3.6,940)
+        self.condition_reveal_node=reveal
+        self.condition_reveal_elapsed=0
+        gui.set_color(reveal,vmath.vector4(.85,.78,.65,0))
         if entry.description~="" then expedition_label(self,540,925,entry.description,2.1,900) end
         expedition_button(self,540,790,600,90,L.t("ui.close_status"),function()
             table.remove(self.condition_notice,1)
@@ -1066,6 +1217,7 @@ function on_input(self,id,a)
     if not self.page then return end
     if self.animating then return true end
     if (self.condition_notice or self.retreat_confirm) and self.page=="expedition" then
+        if self.condition_notice and (self.condition_reveal_elapsed or 0)<2.8 then return true end
         if self.retreat_confirm and id==hash("name_cancel") and a.pressed then self.retreat_confirm=false;render(self);return true end
         if id==hash("touch") and a.pressed then self.x=a.x;self.y=a.y end
         if id==hash("touch") and a.released and self.x then
@@ -1157,6 +1309,34 @@ function on_input(self,id,a)
     end
 end
 function update(self,dt)
+    if self.travel then
+        local travel=self.travel
+        travel.elapsed=travel.elapsed+dt
+        if travel.elapsed>=dungeon_view.step_duration then
+            self.travel=nil;travel.finish()
+        elseif travel.elapsed>=travel.next_frame then
+            travel.next_frame=travel.elapsed+.065
+            local t=travel.elapsed/dungeon_view.step_duration
+            travel_frame(self,t*t*(3-2*t))
+        end
+        return
+    end
+    if self.condition_reveal_node then
+        self.condition_reveal_elapsed=math.min(3,(self.condition_reveal_elapsed or 0)+dt)
+        local alpha=math.max(0,math.min(1,(self.condition_reveal_elapsed-.32)/1.0))
+        gui.set_color(self.condition_reveal_node,vmath.vector4(.85,.78,.65,alpha))
+    end
+    if not self.animating then
+        self.visual_time=(self.visual_time or 0)+dt
+        local pulse=.84+.10*math.sin(self.visual_time*7)+.04*math.sin(self.visual_time*19)
+        if self.expedition_scene and not self.expedition_scene.combat and self.expedition_scene.dynamic then
+            gui.set_color(self.expedition_scene.background,vmath.vector4(pulse,pulse*.99,pulse*.98,1))
+        end
+        for _,entry in ipairs(self.urgent_nodes or {}) do
+            local c=entry.color
+            gui.set_color(entry.node,vmath.vector4(c[1],c[2],c[3],.55+.45*pulse))
+        end
+    end
     if not self.profile or not self.page or self.animating or self.x then return end
     local now=os.time()
     if self.last_recovery_check==now then return end
@@ -1175,5 +1355,8 @@ function update(self,dt)
         if ok then render(self) else self.notice=tostring(err) end
     end
 end
-function final(self) msg.post(".","release_input_focus") end
+function final(self)
+    for id in pairs(self.corridor_textures or {}) do gui.delete_texture(id) end
+    msg.post(".","release_input_focus")
+end
 

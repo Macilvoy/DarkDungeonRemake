@@ -3,3 +3,7 @@ Initial selection: nearly full-screen character art, horizontal swipe carousel, 
 
 ### Implemented town navigation
 Town and Company roster buttons provide explicit alternatives to the hub's swipe gestures. The illustrated town is a portrait map of eleven labeled service locations; tap a building or its plaque to enter. Each interior has a persistent bottom Return button to its source page, and the town has Return to Refuge. The decorative fountain is not interactive. Existing service transactions remain independent of art and layout. Device validation is still needed.
+
+
+### Projected expedition presentation (2027-01-01)
+The main scene is a textured perspective corridor with tile-positioned encounter sprites. Tapping advance animates a virtual camera and commits one step; input stays locked during travel. At zero torch only the nearest enemy eye marker is visible. Combat uses a separate class-matched rear hero sprite and enemy sprite with hit/attack/evasion/defeat feedback. New condition reveals have distinct icons, a short input lock and persistent expedition result records with separate loot pagination. Device performance, safe areas, font readability and every screen still require actual runtime verification.
