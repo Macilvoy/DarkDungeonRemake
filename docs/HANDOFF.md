@@ -1,4 +1,9 @@
 # Dark Dungeon Remake — engineering handoff
+## Combat stability continuation
+Zero-Mind refusal now forfeits the selected action without granting the extra catch-breath bonus; normal turn recovery and the enemy response still occur. A spell that spends the last Mind executes before breakdown. If status damage leaves insufficient Mind before an action, the hero hesitates without a catch-breath bonus. These are provisional solo-turn rules; multiplayer turn normalization remains unfinished. Combat pack state resets after combat, zero-stock medical supplies are not clickable, and successful exploration supply use clears stale status-damage feedback.
+
+Verification: `luatex --luaonly tests/run.lua` passed all eight registered suites in the source-only Linux workspace. Lua 5.1, Defold build, and visual/device testing were unavailable locally; CI and in-engine acceptance remain necessary. The larger overhaul and P0 audit remain open.
+
 Updated 2026-12-31. Baseline main: af71616c73c34afdf994dd47389031c629b21016.
 Latest baseline GitHub Actions run 53029371704 succeeded. This establishes automated Lua validation, NOT native visual acceptance or feature completeness.
 
@@ -61,3 +66,4 @@ services/expedition_service.lua: movement, events, supplies, combat, finish/clos
 
 ## Working agreement / definition of done
 Pull safely, inspect git status, preserve local changes and saves. Implement cohesive slices with tests and update canonical localization plus generated output together. Run the repository test suite and syntax checks, inspect CI, use local Defold MCP/editor/build and screenshots where available. Record exact commands/results, unresolved issues, decisions and asset provenance. Keep PROGRESS.md and relevant design docs synchronized. Do not ask user to manually test every small commit; deliver a coherent playable build with a concise acceptance checklist. If a real blocker prevents work, identify it precisely. This handoff is a snapshot, not a substitute for inspecting current main.
+

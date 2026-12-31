@@ -705,6 +705,7 @@ render=function(self)
         local e=self.profile.expedition
         local c=expedition.character(self.profile)
         if e and c then
+            if e.state~="combat" then self.combat_pack=false end
             local function snapshot(hero)
                 local seen={}
                 for _,category in ipairs({"injuries","afflictions","negative_quirks","positive_quirks"}) do
@@ -866,10 +867,10 @@ render=function(self)
                         for i,id in ipairs({"bandage","antidote","healing_salve"}) do
                             local item=id
                             local count=(e.supplies or {})[item] or 0
-                            expedition_button(self,540,280-(i-1)*80,940,72,L.t("item."..item).." x"..count,function()
+                            if count>0 then expedition_button(self,540,280-(i-1)*80,940,72,L.t("item."..item).." x"..count,function()
                                 self.combat_pack=false
                                 act(expedition.use_supply(self.profile,item))
-                            end)
+                            end) else expedition_label(self,540,280-(i-1)*80,L.t("item."..item).." x0",2.3,900) end
                         end
                     else
                     local targets=expedition.targets(e.enemy)
@@ -1129,3 +1130,4 @@ function update(self,dt)
     end
 end
 function final(self) msg.post(".","release_input_focus") end
+

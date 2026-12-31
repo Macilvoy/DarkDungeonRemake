@@ -275,7 +275,9 @@ function M.use_supply(p,id)
  return change(p,function(d)
   local e=d.expedition;local c=M.character(d)
   if not e or not c or e.state~="explore" then return false,"error.action_unavailable" end
-  return apply_supply(e,c,id)
+  local ok,err=apply_supply(e,c,id)
+  if ok then e.status_damage=nil end
+  return ok,err
  end)
 end
 function M.extinguish(p)
@@ -479,15 +481,14 @@ function M.attack(p,part,skill)
   e.cooldowns[skill]=cooldowns[skill] or 0
   if c.survival.mind<cost then
    e.stamina=math.min(initial.max_stamina,e.stamina+stamina_cost)
-   skill="catch_breath";ability=abilities.catch_breath;cost=0
+   skill="hesitate";ability={};cost=0
   end
-  c.survival.mind=math.max(0,c.survival.mind-cost)
-  if not supply and skill~="catch_breath" and c.survival.mind==0 and rng.chance(.25) then
+  if not supply and skill~="catch_breath" and skill~="hesitate" and c.survival.mind==0 and rng.chance(.25) then
    e.stamina=math.min(initial.max_stamina,e.stamina+stamina_cost)
-   c.survival.mind=math.min(initial.max_mind,c.survival.mind+cost)
-   skill="catch_breath";ability=abilities.catch_breath
+   skill="hesitate";ability={};cost=0
    e.refused_action=true
   else e.refused_action=nil end
+  c.survival.mind=math.max(0,c.survival.mind-cost)
   local s=stats.calculate(c)
   local level=(c.skill_levels or {})[skill] or 1
   local scale=1+(level-1)*.25
@@ -578,3 +579,4 @@ function M.close(p)
  end)
 end
 return M
+
