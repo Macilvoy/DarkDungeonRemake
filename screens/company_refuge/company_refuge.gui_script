@@ -477,7 +477,7 @@ render=function(self)
                     box(self,540,y-55,980,190,panel)
                     label(self,540,y,c.name.." | "..L.content(classes.definitions[c.class].name).." | Lv "..c.level,1.5)
                     label(self,540,y-65,L.t("ui.cause_of_death").." "..L.t("death."..(c.cause or "unknown")),1.2)
-                    if c.dungeon then label(self,540,y-110,L.t("ui."..c.dungeon),1.1) end
+                    if c.dungeon then label(self,540,y-110,L.t(c.dungeon=="forgotten_crypt" and "ui.forgotten_crypt" or "biome."..c.dungeon),1.1) end
                 end
             end
             if pages>1 then button(self,540,200,850,90,self.memorial_page.."/"..pages,function() self.memorial_page=self.memorial_page%pages+1;render(self) end) end
@@ -500,20 +500,21 @@ render=function(self)
             label(self,540,1000,L.t("ui.services_not_implemented_yet"))
         end
     elseif self.page=="dungeon" then
-        label(self,540,1300,L.t("ui.forgotten_crypt"),2)
-        label(self,540,1150,L.t("ui.find_exit"),1.5)
+        local ok,err=expedition.offers(self.profile)
+        if not ok then self.notice=L.t(err) end
         local ranks={"F","E","D","C","B","A","S"}
-        local unlocked=math.min(7,self.profile.company.rank_index or 1)
-        self.dungeon_rank=math.max(1,math.min(self.dungeon_rank or 1,unlocked))
-        button(self,540,900,900,100,L.t("ui.dungeon_rank").." "..ranks[self.dungeon_rank],function()
-            self.dungeon_rank=self.dungeon_rank%unlocked+1;render(self)
-        end)
-        button(self,540,245,900,100,L.t("ui.enter_dungeon"),function()
-            local c=selected(self)
-            if not c then return end
-            local ok,err=expedition.start(self.profile,c.id,self.dungeon_rank)
-            if ok then page(self,"expedition") else self.notice=L.t(err);render(self) end
-        end)
+        for i,offer in ipairs(self.profile.company.dungeon_offers or {}) do
+            local id=offer.id
+            local y=1480-(i-1)*300
+            button(self,540,y,940,115,L.t("biome."..offer.biome).." | "..ranks[offer.rank],function()
+                local c=selected(self)
+                if not c then return end
+                local started,reason=expedition.start(self.profile,c.id,id)
+                if started then page(self,"expedition") else self.notice=L.t(reason);render(self) end
+            end)
+            label(self,540,y-85,L.t("ui.find_exit").." | "..(6*(2+offer.rank)+1).." "..L.t("ui.tiles"),1.2)
+            label(self,540,y-135,L.t("biome_desc."..offer.biome),1.1)
+        end
     elseif self.page=="expedition" then
         local e=self.profile.expedition
         local c=expedition.character(self.profile)
@@ -535,7 +536,7 @@ render=function(self)
                 if e.event_result then label(self,540,520,L.t("event_result."..e.event_result),1.2) end
                 if e.state=="event" then
                     local options={junction={"left","right"},chest={"open","leave"},trap={"disarm","avoid"},shrine={"pray","leave"}}
-                    label(self,540,1100,L.t("event."..e.event),1.7)
+                    label(self,540,1100,L.t(e.event=="trap" and "hazard."..(e.biome or "crypt") or "event."..e.event),1.7)
                     for i,choice in ipairs(options[e.event] or {}) do
                         local id=choice
                         button(self,540,255-(i-1)*105,900,90,L.t("choice."..id),function() act(expedition.choose(self.profile,id)) end)
@@ -544,7 +545,7 @@ render=function(self)
                     button(self,540,1000,600,180,L.t("ui.advance"),function() act(expedition.advance(self.profile)) end)
                 else
                     box(self,540,1130,260,360,panel)
-                    label(self,540,1130,L.t("ui.crypt_guardian"),1.4)
+                    label(self,540,1130,L.t("enemy."..(e.enemy.id or "crypt_guardian")),1.4)
                     label(self,540,900,L.t("ui.hp")..e.enemy.health,1.4)
                     self.combat_part=self.combat_part or "torso"
                     button(self,540,650,900,80,L.t("ui.attack_"..self.combat_part),function()
