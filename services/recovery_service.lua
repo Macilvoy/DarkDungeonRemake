@@ -2,6 +2,7 @@ local rules=require("data.recovery_rules")
 local save=require("services.save_service")
 local stats=require("systems.stat_calculator")
 local injuries=require("data.injuries").definitions
+local progression=require("systems.progression")
 local M={}
 local skills=require("data.skills")
 local categories={injuries=injuries,negative_quirks=require("data.quirks").definitions,afflictions=require("data.afflictions").definitions}
@@ -29,13 +30,18 @@ function M.options(c,building)
         for _,id in ipairs(c.skills or {}) do known[id]=true end
         for i,id in ipairs(skills[c.class] or {}) do
             local level=known[id] and ((c.skill_levels or {})[id] or 1) or 0
-            if level<3 and c.level>=math.max(i>2 and 2 or 1,level+1) then
+            if level<3 and c.level>=progression.skill_requirement(i,level) then
                 result[#result+1]={id=id,category="skill",price=rule.price*(level+1),duration=rule.duration*(level+1),target_level=level+1}
             end
         end
     end
-    if building=="Inn" and c.experience>=rule.experience_per_level then
-        result[#result+1]={id="experience",category="experience",price=rule.price,duration=rule.duration}
+    if building=="Inn" then
+        local target=progression.preview(c)
+        if target>c.level then result[#result+1]={id="experience",category="experience",price=rule.price,duration=rule.duration,target_level=target} end
+        local s=stats.calculate(c)
+        if c.survival.health<s.max_health or c.survival.mind<s.max_mind or c.survival.hunger>0 then
+            result[#result+1]={id="rest",category="rest",price=rule.price,duration=rule.duration}
+        end
     end
     return result
 end
@@ -112,12 +118,11 @@ function M.complete(p,now)
                     end
                     c.injuries=remaining
                 elseif job.building=="Inn" then
-                    local levels=math.floor(c.experience/rule.experience_per_level)
-                    c.level=c.level+levels
-                    c.experience=c.experience-levels*rule.experience_per_level
+                    if job.treatment_id~="rest" then progression.realize(c) end
                     local s=stats.calculate(c)
                     c.survival.health=s.max_health
                     c.survival.mind=s.max_mind
+                    c.survival.hunger=0
                 else
                     c.survival.stress=math.max(0,c.survival.stress-(job.stress or rule.stress))
                     local category=job.condition_category or rule.condition_category
