@@ -567,7 +567,7 @@ render=function(self)
                 if e.loot_notice then label(self,540,560,e.loot_notice=="full" and L.t("error.pack_full") or L.t("item."..e.loot_notice),1.1) end
                 if e.event_result then label(self,540,520,L.t("event_result."..e.event_result),1.2) end
                 if e.state=="event" then
-                    local options={relic={"recover"},junction={"left","right"},chest={"open","leave"},trap={"disarm","avoid"},shrine={"pray","leave"}}
+                    local options={camp={"rest","leave"},merchant={"trade","leave"},stranger={"help","leave"},cursed_object={"touch","leave"},locked_door={"force","leave"},relic={"recover"},junction={"left","right"},chest={"open","leave"},trap={"disarm","avoid"},shrine={"pray","leave"}}
                     label(self,540,1100,L.t(e.event=="trap" and "hazard."..(e.biome or "crypt") or "event."..e.event),1.7)
                     for i,choice in ipairs(options[e.event] or {}) do
                         local id=choice
