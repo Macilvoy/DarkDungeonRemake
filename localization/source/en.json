@@ -373,6 +373,7 @@
   "death.starvation": "Died of starvation",
   "ui.pack": "Pack",
   "error.pack_full": "Pack full — no room for loot",
+  "error.resolve_pending_loot": "Open your pack to take or leave the loot",
   "item.burial_relic": "Burial relic",
   "item.cave_crystal": "Cave crystal",
   "item.sewer_pearl": "Sewer pearl",
@@ -384,6 +385,7 @@
   "ui.use": "Use",
   "ui.discard": "Discard",
   "ui.take_loot": "Take",
+  "ui.leave_loot": "Leave loot",
   "ui.close_pack": "Close pack",
   "rarity.1": "Common",
   "rarity.2": "Uncommon",
@@ -434,3 +436,4 @@
   "ui.positive_condition": "Positive condition",
   "ui.action_refused": "Mental breakdown: action refused"
 }
+

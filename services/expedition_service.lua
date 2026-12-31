@@ -239,6 +239,14 @@ function M.take_loot(p)
   return true
  end)
 end
+function M.leave_loot(p)
+ return change(p,function(d)
+  local e=d.expedition
+  if not e or e.state~="explore" or not e.pending_loot then return false,"error.action_unavailable" end
+  e.pending_loot=nil;e.loot_notice=nil
+  return true
+ end)
+end
 function M.discard(p,id,category)
  return change(p,function(d)
   local e=d.expedition
@@ -291,6 +299,7 @@ function M.advance(p,approach)
   local e=d.expedition
   local c=M.character(d)
   if not e or not c or e.state~="explore" then return false,"error.action_unavailable" end
+  if e.pending_loot then return false,"error.resolve_pending_loot" end
   local rng=random.new(d.rng_state)
   e.room=e.room+1
   e.torch=math.max(0,(e.torch or 100)-6)
