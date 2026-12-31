@@ -1,5 +1,11 @@
 # Dark Dungeon Remake — engineering handoff
 
+## Scope correction and next gameplay priorities (2027-01-01)
+User explicitly requires forward-only dungeon design: no backtracking. Branch choices are irreversible; all routes must preserve objective feasibility. Retreat uses extraction, not retracing. Different room shapes/sizes are optional, not an overhaul requirement. This supersedes earlier backtracking and room-variation backlog entries.
+Prioritize multiple enemies, party initiative, temporary buffs/debuffs, weapon-specific abilities, equipment/anatomy restrictions, enemy weaknesses/resistances, advanced AI and morale. Normalize stamina recovery for combatant count.
+User also requests Darkest Dungeon-inspired town events. Proposed design (balance/details not yet approved): persistent events triggered by completed expeditions, with positive/negative/neutral outcomes, temporary building/economy/recruitment modifiers, contextual events based on company history, and clear notifications. Avoid rerolling events on reload; do not require online services. Implement after core combat or as an independent tested slice.
+
+
 ## Visual renderer continuation (2027-01-01)
 - The dungeon now uses a deterministic procedural ray-cast corridor texture and a shared world-to-screen camera for encounter sprites, with real forward travel rather than zooming wallpaper. Four biome palettes, five torch tiers, junction/door visibility barriers and zero-torch nearest-enemy eye markers are covered by regression tests. Projection is straight-corridor 2.5D, not free-turn/room navigation.
 - Original Blender placeholder art supplies three rear-view classes, the current enemy roster, and encounter props/characters; four original status icons. Fight scenes put the current hero in front of the camera and the opponent ahead; turn feedback includes lunge, recoil, dodge, hit tint and defeat fade. These are sprite transforms, not rigged animation. New condition reveal locks input briefly; expedition condition history is recorded transactionally and displayed with paginated results/loot.
