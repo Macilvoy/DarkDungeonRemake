@@ -213,7 +213,7 @@ render=function(self)
             local tabs={"ui.attributes","ui.conditions","ui.equipment","ui.skills"}
             for i,key in ipairs(tabs) do
                 local tab=i
-                button(self,140+(i-1)*265,1510,250,80,L.t(key)..(self.hero_tab==i and " *" or ""),function() self.hero_tab=tab;render(self) end)
+                button(self,140+(i-1)*265,1510,250,80,L.t(key)..(self.hero_tab==i and " *" or ""),function() self.hero_tab=tab;self.hero_slot=nil;render(self) end)
             end
             if self.hero_tab==1 then
                 label(self,540,1390,L.t("ui.hp")..c.survival.health.."/"..st.max_health.." | "..L.t("ui.mind")..c.survival.mind.."/"..st.max_mind,1.4)
@@ -236,39 +236,54 @@ render=function(self)
                         label(self,540,y,def and L.content(def.name) or id,1.2);y=y-55
                     end
                 end
-                for _,part in ipairs({"head","torso","left_arm","right_arm","left_leg","right_leg"}) do
-                    local b=c.body_parts[part]
-                    label(self,540,y,L.t("part."..part).." "..(b.missing and L.t("ui.missing") or tostring(b.health)),1.2);y=y-55
-                end
             elseif self.hero_tab==3 then
                 local slots={"weapon","armor","trinket"}
-                self.hero_slot=self.hero_slot or 1
-                for i,slot in ipairs(slots) do
-                    local n=i
-                    local id=(c.equipment or {})[slot]
-                    button(self,540,1390-(i-1)*110,940,90,L.t("slot."..slot)..": "..(id and L.t("item."..id) or L.t("ui.empty_slot")),function() self.hero_slot=n;self.hero_item=1;render(self) end)
-                end
-                local slot=slots[self.hero_slot]
-                local equipped=(c.equipment or {})[slot]
-                local available={}
-                for id,item in pairs(items) do if item.slot==slot and inventory.count(self.profile,id)>0 then available[#available+1]=id end end
-                table.sort(available)
-                self.hero_item=math.max(1,math.min(self.hero_item or 1,#available))
-                local id=available[self.hero_item]
-                local function act(ok,err) self.notice=ok and L.t("ui.transaction_complete") or L.t(err);render(self) end
-                label(self,540,990,L.t("slot."..slot),1.7)
-                if id then
-                    button(self,540,875,900,90,L.t("item."..id).." ("..self.hero_item.."/"..#available..")",function() self.hero_item=self.hero_item%#available+1;render(self) end)
-                    local y=780
-                    local keys={} for k in pairs(items[id].modifiers or {}) do keys[#keys+1]=k end table.sort(keys)
-                    for _,k in ipairs(keys) do label(self,540,y,L.t("stat."..k).." "..items[id].modifiers[k],1.3);y=y-65 end
-                else label(self,540,875,L.t("ui.no_equipment_available"),1.3) end
-                if c.alive and not c.busy and not c.recovery then
-                    if id then button(self,540,245,900,90,L.t("ui.equip"),function() act(inventory.equip(self.profile,c.id,id)) end) end
-                    if equipped then button(self,540,145,900,90,L.t("ui.unequip"),function() act(inventory.unequip(self.profile,c.id,slot)) end) end
+                if not self.hero_slot then
+                    for i,slot in ipairs(slots) do
+                        local id=(c.equipment or {})[slot]
+                        button(self,540,1360-(i-1)*180,940,140,L.t("slot."..slot)..": "..(id and L.t("item."..id) or L.t("ui.empty_slot")),function()
+                            self.hero_slot=slot;self.equipment_page=1;render(self)
+                        end)
+                    end
+                else
+                    local slot=self.hero_slot
+                    local equipped=(c.equipment or {})[slot]
+                    local available={}
+                    for id,item in pairs(items) do if item.slot==slot and inventory.count(self.profile,id)>0 then available[#available+1]=id end end
+                    table.sort(available)
+                    label(self,540,1390,L.t("slot."..slot),1.7)
+                    local can_equip=c.alive and not c.busy and not c.recovery
+                    local function act(ok,err)
+                        self.notice=ok and L.t("ui.transaction_complete") or L.t(err)
+                        if ok then self.hero_slot=nil end
+                        render(self)
+                    end
+                    if equipped and can_equip then
+                        button(self,540,1280,940,90,L.t("ui.unequip").." | "..L.t("item."..equipped),function() act(inventory.unequip(self.profile,c.id,slot)) end)
+                    end
+                    local first=((self.equipment_page or 1)-1)*5+1
+                    for i=first,math.min(first+4,#available) do
+                        local id=available[i]
+                        local y=1150-(i-first)*160
+                        local detail={}
+                        local keys={} for k in pairs(items[id].modifiers or {}) do keys[#keys+1]=k end table.sort(keys)
+                        for _,k in ipairs(keys) do detail[#detail+1]=L.t("stat."..k).." "..items[id].modifiers[k] end
+                        if can_equip then
+                            button(self,540,y,940,90,L.t("item."..id).." x"..inventory.count(self.profile,id),function() act(inventory.equip(self.profile,c.id,id)) end)
+                        else label(self,540,y,L.t("item."..id),1.4) end
+                        label(self,540,y-65,table.concat(detail," | "),1.1)
+                    end
+                    if #available==0 then label(self,540,950,L.t("ui.no_equipment_available"),1.3) end
+                    if #available>5 then
+                        button(self,540,245,850,90,L.t("ui.next_page"),function() self.equipment_page=(self.equipment_page or 1)%math.ceil(#available/5)+1;render(self) end)
+                    end
                 end
             else
-                for i,id in ipairs(c.skills or {}) do label(self,540,1390-(i-1)*90,L.t("skill."..id).." | Lv "..((c.skill_levels or {})[id] or 1),1.5) end
+                for i,id in ipairs(c.skills or {}) do
+                    local y=1390-(i-1)*200
+                    label(self,540,y,L.t("skill."..id).." | Lv "..((c.skill_levels or {})[id] or 1),1.5)
+                    label(self,540,y-65,L.t("skill_desc."..id),1.15)
+                end
             end
         end
     elseif self.page=="building" then
@@ -436,15 +451,20 @@ render=function(self)
             end
         elseif self.building=="Graveyard" then
             local fallen=self.profile.company.memorial or {}
-            self.memorial_index=math.max(1,math.min(self.memorial_index or 1,#fallen))
-            local c=fallen[self.memorial_index]
-            if c then
-                label(self,540,1350,c.name,2)
-                label(self,540,1240,L.content(classes.definitions[c.class].name).." | Lv "..c.level,1.5)
-                button(self,540,950,850,90,self.memorial_index.."/"..#fallen,function()
-                    self.memorial_index=self.memorial_index%#fallen+1;render(self)
-                end)
-            else label(self,540,950,L.t("ui.no_fallen"),1.5) end
+            local pages=math.max(1,math.ceil(#fallen/6))
+            self.memorial_page=math.max(1,math.min(self.memorial_page or 1,pages))
+            if #fallen==0 then label(self,540,950,L.t("ui.no_fallen"),1.5) end
+            for i=1,6 do
+                local c=fallen[#fallen-(self.memorial_page-1)*6-i+1]
+                if c then
+                    local y=1510-(i-1)*205
+                    box(self,540,y-55,980,190,panel)
+                    label(self,540,y,c.name.." | "..L.content(classes.definitions[c.class].name).." | Lv "..c.level,1.5)
+                    label(self,540,y-65,L.t("ui.cause_of_death").." "..L.t("death."..(c.cause or "unknown")),1.2)
+                    if c.dungeon then label(self,540,y-110,L.t("ui."..c.dungeon),1.1) end
+                end
+            end
+            if pages>1 then button(self,540,200,850,90,self.memorial_page.."/"..pages,function() self.memorial_page=self.memorial_page%pages+1;render(self) end) end
         elseif self.building=="Town Hall" then
             local rank=company.rank(self.profile)
             local next_rank=rules.ranks[(self.profile.company.rank_index or 1)+1]
@@ -602,6 +622,7 @@ function on_input(self,id,a)
         return true
     end
     if id==hash("name_cancel") and a.pressed and self.page~="hub" and self.page~="expedition" then
+        if self.page=="hero" and self.hero_slot then self.hero_slot=nil;render(self);return true end
         page(self,self.page=="hero" and "roster" or (self.page=="building" and (self.building_parent or "town") or "hub"))
         return true
     end
@@ -613,7 +634,8 @@ function on_input(self,id,a)
         if math.abs(dy)>=carousel.threshold and math.abs(dy)>math.abs(dx) then
             if self.slide_group then carousel.move(self.slide_group,vmath.vector3(),0) end
             if self.page=="hub" then page(self,dy>0 and "roster" or "town")
-            elseif self.page=="roster" and dy<0 and living_roster(self)[self.index] then self.hero_tab=1;self.hero_slot=1;self.hero_item=1;page(self,"hero")
+            elseif self.page=="roster" and dy<0 and living_roster(self)[self.index] then self.hero_tab=1;self.hero_slot=nil;self.hero_item=1;page(self,"hero")
+            elseif dy>0 and self.page=="hero" and self.hero_slot then self.hero_slot=nil;render(self)
             elseif dy>0 and self.page~="expedition" then page(self,self.page=="building" and (self.building_parent or "town") or "hub") end
             return true
         end
