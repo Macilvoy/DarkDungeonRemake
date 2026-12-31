@@ -364,4 +364,12 @@ return {
     ["part.right_branch"]="Right branch",
     ["part.left_root"]="Left root",
     ["part.right_root"]="Right root",
+    ["content.bleeding"]="Bleeding",
+    ["content.poisoned"]="Poisoned",
+    ["content.infection"]="Infection",
+    ["condition_desc.bleeding"]="Loses 1 health per movement or combat turn.",
+    ["condition_desc.poisoned"]="Loses 1 health and 1 mind per movement or combat turn.",
+    ["condition_desc.infection"]="Reduces endurance and maximum health.",
+    ["death.bleeding"]="Bled to death",
+    ["death.poisoned"]="Died of poisoning",
 }
