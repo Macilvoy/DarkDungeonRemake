@@ -4,7 +4,7 @@ return {
     ["ui.close_status"]="Close status",
     ["content.hunger"]="Hunger",
     ["content.starvation"]="Starvation",
-    ["condition_desc.hunger"]="Reduces combat effectiveness at 20+ hunger; causes health loss at 100.",
+    ["condition_desc.hunger"]="Reduces combat effectiveness at 20+ hunger; causes health and mind loss at 100.",
     ["ui.market_stock"]="In stock:",
     ["ui.sold_out"]="Sold out",
     ["biome.caverns"]="Hollow Caverns",
