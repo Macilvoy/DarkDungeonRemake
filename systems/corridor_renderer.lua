@@ -109,6 +109,8 @@ function M.render(scene,w,h,flicker)
     local brightness=(.24+.76*light/100)*(flicker or 1)
     local terminal=scene.terminal
     local stone_arch=scene.biome=="crypt" or scene.biome=="sewers"
+    -- World-space variation remains stationary as the camera advances.
+    local biome_seed=scene.biome=="caverns" and 17 or scene.biome=="woods" and 31 or scene.biome=="sewers" and 47 or 61
     for i=1,#rays do
         local p=rays[i];local rx,ry,d,face=p[1],p[2],p[3],p[4]
         local terminal_hit=d>=reach
@@ -136,7 +138,10 @@ function M.render(scene,w,h,flicker)
         local shape=1
         if stone_arch and not terminal_hit and face~=2 and rib<.18 then shape=.58+.34*min(1,rib/.18) end
         if face==3 then shape=shape*.69 elseif face==2 then shape=shape*.83 end
-        local shade=attenuation*(.07+.93*fog)*shape*p[5]*1.95
+        local section=floor(z/view.tile_length)
+        local variation=.82+.30*hash(section,face,biome_seed)
+        local weathering=1-.13*max(0,sin(z*.73+biome_seed)*cos(y*2.1+x))
+        local shade=attenuation*(.07+.93*fog)*shape*p[5]*1.95*variation*weathering
         local ambient=light/100*1.6
         result[i]=char(
             min(255,max(0,floor(t[k+1]*shade*1.13+ambient))),
