@@ -145,7 +145,12 @@ local function tick(d,c,rng)
   damage=damage+amount
   effects[#effects+1]={id=id,hp=amount,mind=mind or 0}
  end
- if c.survival.hunger>=100 then hurt("starvation",math.max(2,math.ceil(stats.calculate(c).max_health*.05))) end
+ if c.survival.hunger>=100 then
+  local st=stats.calculate(c)
+  local mind=math.min(c.survival.mind,math.max(2,math.ceil(st.max_mind*.05)))
+  hurt("starvation",math.max(2,math.ceil(st.max_health*.05)),mind)
+  c.survival.mind=math.max(0,c.survival.mind-mind)
+ end
  if has(c,"injuries","bleeding") then hurt("bleeding",1) end
  if has(c,"injuries","poisoned") then hurt("poisoned",1,math.min(1,c.survival.mind));c.survival.mind=math.max(0,c.survival.mind-1) end
  d.expedition.status_damage=effects
