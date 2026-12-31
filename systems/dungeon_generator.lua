@@ -1,5 +1,7 @@
 local M={}
-function M.generate(rng)
+M.ranks={"F","E","D","C","B","A","S"}
+function M.generate(rng,rank)
+ rank=math.max(1,math.min(7,math.floor(tonumber(rank) or 1)))
  local nodes={}
  local function add(kind)
   local id="room_"..(#nodes+1)
@@ -7,12 +9,19 @@ function M.generate(rng)
   return nodes[#nodes]
  end
  local function event()
-  local kinds={"combat","combat","chest","trap","shrine","empty"}
-  return kinds[rng.integer(1,#kinds)]
+  local roll=rng.integer(1,100)
+  local empty=78-(rank-1)*3
+  if roll<=empty then return "empty" end
+  if roll<=empty+10+(rank-1)*2 then return "combat" end
+  if roll<=empty+15+(rank-1)*2 then return "trap" end
+  if roll<=95 then return "chest" end
+  return "shrine"
  end
  local entrance=add("empty")
  local current=entrance
- for section=1,3 do
+ local sections=2+rank
+ for section=1,sections do
+  for i=1,2 do local n=add(event());current.next=n.id;current=n end
   local junction=add("junction")
   current.next=junction.id
   local left=add(event())
@@ -29,6 +38,6 @@ function M.generate(rng)
  current.next=exit.id
  local by_id={}
  for _,node in ipairs(nodes) do by_id[node.id]=node end
- return {nodes=by_id,entrance=entrance.id,exit=exit.id}
+ return {nodes=by_id,entrance=entrance.id,exit=exit.id,rank=rank,route_length=sections*6+1}
 end
 return M
