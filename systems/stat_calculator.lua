@@ -2,6 +2,7 @@ local quirks = require("data.quirks")
 local injuries = require("data.injuries")
 local afflictions = require("data.afflictions")
 
+local items=require("data.items")
 local M = {}
 
 local function clamp(value, minimum, maximum)
@@ -61,6 +62,9 @@ local function collect_modifiers(character)
         afflictions.definitions
     )
 
+    for _,id in pairs(character.equipment or {}) do
+        if items[id] then collect(items[id].modifiers) end
+    end
     return additive, multiplicative
 end
 
