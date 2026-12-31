@@ -47,6 +47,7 @@ local function collect_modifiers(character)
         end
     end
 
+    collect_conditions(character.positive_quirks, quirks.positive_definitions or {})
     collect_conditions(
         character.negative_quirks,
         quirks.definitions
