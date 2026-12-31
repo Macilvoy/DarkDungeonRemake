@@ -553,6 +553,11 @@ render=function(self)
                     label(self,540,1130,L.t("enemy."..(e.enemy.id or "crypt_guardian")),1.4)
                     label(self,540,900,L.t("ui.hp")..e.enemy.health,1.4)
                     label(self,540,790,L.t("intent."..expedition.intent(e.enemy)),1.2)
+                    local wounds=expedition.wounds(e.enemy)
+                    for i=1,math.min(4,#wounds) do
+                        local w=wounds[i]
+                        label(self,540,760-i*32,L.t(w.missing and "ui.missing_limb" or "ui.damaged_limb").." "..L.t("part."..w.part),1.0)
+                    end
                     local targets=expedition.targets(e.enemy)
                     local valid=false for _,part in ipairs(targets) do if part==self.combat_part then valid=true end end
                     if not valid then self.combat_part=targets[1] end
