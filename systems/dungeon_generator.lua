@@ -1,6 +1,6 @@
 local M={}
 M.ranks={"F","E","D","C","B","A","S"}
-function M.generate(rng,rank)
+function M.generate(rng,rank,objective)
  rank=math.max(1,math.min(7,math.floor(tonumber(rank) or 1)))
  local nodes={}
  local function add(kind)
@@ -30,14 +30,15 @@ function M.generate(rng,rank)
   local left_end=add(event())
   local right_end=add(event())
   left.next=left_end.id;right.next=right_end.id
-  local merge=add(event())
+  local merge=add(objective=="recover_relics" and section<=2 and "relic" or event())
   left_end.next=merge.id;right_end.next=merge.id
   current=merge
  end
+ if objective=="defeat_boss" then local boss=add("boss");current.next=boss.id;current=boss end
  local exit=add("exit")
  current.next=exit.id
  local by_id={}
  for _,node in ipairs(nodes) do by_id[node.id]=node end
- return {nodes=by_id,entrance=entrance.id,exit=exit.id,rank=rank,route_length=sections*6+1}
+ return {nodes=by_id,entrance=entrance.id,exit=exit.id,rank=rank,route_length=sections*6+1+(objective=="defeat_boss" and 1 or 0)}
 end
 return M
