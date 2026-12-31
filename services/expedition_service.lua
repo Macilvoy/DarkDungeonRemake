@@ -5,6 +5,8 @@ local dungeon=require("systems.dungeon_generator")
 local biomes=require("data.dungeons")
 local enemies=require("data.enemies")
 local loot_tables=require("data.loot")
+local instances=require("systems.equipment_instances")
+local item_defs=require("data.items")
 local M={}
 M.capacity=16
 function M.load(e)
@@ -94,7 +96,11 @@ local function finish(d,c,won)
   d.company.gold=d.company.gold+e.gold+20
   d.company.inventory=d.company.inventory or {}
   for id,count in pairs(e.supplies or {}) do d.company.inventory[id]=(d.company.inventory[id] or 0)+count end
-  for id,count in pairs(e.cargo or {}) do d.company.inventory[id]=(d.company.inventory[id] or 0)+count end
+  instances.ensure(d)
+  for id,count in pairs(e.cargo or {}) do
+   d.company.inventory[id]=(d.company.inventory[id] or 0)+count
+   if item_defs[id] and item_defs[id].slot then for i=1,count do instances.add(d,id) end end
+  end
   d.company.inventory.ancient_coin=(d.company.inventory.ancient_coin or 0)+e.loot
   c.experience=c.experience+e.xp+40
   d.statistics.expeditions_completed=(d.statistics.expeditions_completed or 0)+1
