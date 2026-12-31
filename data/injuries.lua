@@ -1,6 +1,9 @@
 local M = {}
 
 M.definitions = {
+ bleeding={name="Bleeding",description="Loses health during expedition actions.",weight=0,treatable=true,modifiers={}},
+ poisoned={name="Poisoned",description="Loses health and mind during expedition actions.",weight=0,treatable=true,modifiers={}},
+ infection={name="Infection",description="Reduces endurance and maximum health.",weight=0,treatable=true,modifiers={endurance=-2,max_health_multiplier=.9}},
 	damaged_knee = {
 		name = "Damaged Knee",
 		description = "An old injury that limits mobility.",
