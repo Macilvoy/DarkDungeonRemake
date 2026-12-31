@@ -161,5 +161,18 @@
   "stat.defense": "Defense",
   "stat.dodge": "Dodge",
   "stat.luck": "Luck",
-  "stat.fear_resistance": "Fear resistance"
+  "stat.fear_resistance": "Fear resistance",
+  "ui.skill_training": "Skill training",
+  "skill.slash": "Slash",
+  "skill.guard": "Guard",
+  "skill.shield_bash": "Shield Bash",
+  "skill.cleave": "Cleave",
+  "skill.stab": "Stab",
+  "skill.evade": "Evade",
+  "skill.poison_strike": "Poison Strike",
+  "skill.ambush": "Ambush",
+  "skill.arcane_bolt": "Arcane Bolt",
+  "skill.meditate": "Meditate",
+  "skill.fireball": "Fireball",
+  "skill.ward": "Ward"
 }
