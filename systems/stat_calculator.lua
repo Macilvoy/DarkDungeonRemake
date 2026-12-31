@@ -63,6 +63,12 @@ local function collect_modifiers(character)
         afflictions.definitions
     )
 
+    for part,limb in pairs(character.body_parts or {}) do
+        if limb.missing then
+            if part=="left_arm" or part=="right_arm" then collect({attack_multiplier=.65,magic_attack_multiplier=.85}) end
+            if part=="left_leg" or part=="right_leg" then collect({speed_multiplier=.6,dodge_multiplier=.6}) end
+        end
+    end
     for slot,id in pairs(character.equipment or {}) do
         if items[id] then
             collect(items[id].modifiers)
