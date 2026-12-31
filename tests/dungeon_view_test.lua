@@ -114,8 +114,16 @@ function M.run()
         profile.expedition.state="explore";profile.expedition.enemy=nil
         -- Force a render by opening/closing the status panel.
         tap(785,1785);tap(540,500)
+        profile.company.roster[1].survival.health=0
+        tap(785,1785);tap(540,500)
+        local function has_text(fragment)
+            for _,n in ipairs(nodes) do if not n.deleted and n.text and n.text:find(fragment,1,true) then return true end end
+            return false
+        end
+        assert(has_text("CRITICAL"))
         tap(795,55);assert(self.retreat_confirm)
         tap(795,815);assert(profile.expedition.state=="retreat" and not self.retreat_confirm)
+        assert(has_text("CRITICAL") and profile.company.roster[1].alive)
         on_input(self,"name_cancel",{pressed=true});assert(not profile.expedition and self.page=="hub")
     end)
     for _,key in ipairs(global_names) do _G[key]=old[key] end

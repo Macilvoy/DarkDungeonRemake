@@ -442,5 +442,9 @@
   "ui.retreat_reward_warning": "Keep collected loot and XP; lose half your gold.",
   "ui.retreat_objective_warning": "No objective rewards or completion credit.",
   "ui.flee_risk": "Base escape chance:",
-  "error.missing_arms": "Requires an arm"
+  "error.missing_arms": "Requires an arm",
+  "ui.critical": "CRITICAL",
+  "health_notice.critical": "Critical condition: next damage may be fatal",
+  "health_notice.deathblow_survived": "Deathblow resisted",
+  "health_notice.deathblow": "Fatal damage"
 }

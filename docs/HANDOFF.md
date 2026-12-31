@@ -1,5 +1,10 @@
 # Dark Dungeon Remake — engineering handoff
 
+## Critical health and death resistance (continuation)
+- Implemented provisional solo critical-health rules: first positive damage reaching zero HP leaves the adventurer alive; each subsequent damaging event at zero rolls the derived death resistance (95% maximum). Healing above zero resets the protection. Simultaneous status damage is one event, separate enemy/trap damage is another. All damage sources share the transition, including surprise, status damage, locked doors and traps. No save migration: critical state derives from saved HP/alive. Failed saves roll back damage, RNG and memorial changes.
+- Critical status appears in hub/hero/expedition/result HP summaries; expedition feedback distinguishes entry and resisted deathblows. Actual visual/device check remains outstanding. Critical heroes can extract and must heal before taking further damage; treatment availability and death-resistance balance remain to be playtested.
+- Retreat/action availability PR #3 merged into main as 9c559d6 after Lua 5.1 CI passed (53044407452). Critical state has fresh local Lua regression coverage.
+
 ## Expedition retreat and action availability (continuation)
 - Solo retreats now have a confirmation, distinct result, and transactional extraction: earned XP, held cargo and remaining supplies return, half earned gold is lost, no objective/completion bonus. This immediate extraction is provisional; physical backtracking and cooperative votes are not implemented. Pending loot must be explicitly resolved. Combat escape is a stamina action; a failed attempt consumes the normal turn, a successful attempt ends the expedition without kill credit. Escape formula uses speed, enemy dodge/limb penalties and boss difficulty; displayed chance is the base before mental refusal or status damage.
 - Shared action availability disables unaffordable or arm-dependent skills in the GUI and enforces the same checks in the service. Old ordinary cooldown entries are ignored and cleared on the next accepted turn. Fresh dungeon offers contain 2–3 unique biomes; existing saved offers are preserved.
@@ -47,7 +52,7 @@ Combat supplies bandage/antidote/salve use a turn; torch/ration exploration only
 - Audit save compatibility, transactional rollback, pending loot loss on advance, death/recruitment routing, building occupancy, gesture conflicts, text clipping, generated localization parity. Remove debug gold grant before release.
 ### P1: core combat completeness
 - Implement explicit turn/initiative state machine, multiple enemies, per-enemy target/anatomy/status/stamina, party turn order, enemy turns and ambush without free damage. Keep simulation independent of GUI.
-- Retreat/flee implemented for solo (provisional extraction rules above); physical backtracking and cooperative retreat remain open. Death's Door and deathblow resistance currently not functional (zero HP kills immediately); define consistent transition, subsequent damage checks, recovery and permadeath, including status damage/traps. Balance values provisional, document decisions.
+- Retreat/flee implemented for solo (provisional extraction rules above); physical backtracking and cooperative retreat remain open. Critical state and deathblow resistance are implemented for solo; validate combat pacing, town recovery availability, balance, and party behavior.
 - Complete temporary buffs/debuffs, equipment/weapon restrictions, damage types, resistances, enemy weaknesses/AI, limb-dependent actions, enemy reactions and morale where appropriate. Ensure missing limbs remain persistent and never display numerical limb HP.
 - Improve combat feedback (hit/miss/crit, damage source, enemy intent, stamina/Mind costs, status effects), real animations and sound. Test medical supplies, starvation, death, recovery, all skill paths and save/resume.
 ### P2: renderer and UX overhaul

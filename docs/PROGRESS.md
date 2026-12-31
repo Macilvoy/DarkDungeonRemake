@@ -1,5 +1,10 @@
 # Progress — 2026-12-31
 
+## 2026-12-31 — critical health and death resistance
+- Centralized all positive adventurer damage: first hit to zero leaves a living critical hero, subsequent damage at zero tests derived death resistance (95% cap); only a failed deathblow creates the memorial and permadeath result. Healing above zero resets the critical state. Simultaneous periodic effects count as one damage event. No save migration.
+- Added critical HP indicators and entry/resistance feedback. Local regressions cover bleeding, combined starvation/poison, enemy strikes, surprise, events, healing, failed saves, memorial, and critical retreat UI. All eight suites passed under luatex. Native visual acceptance and numerical balance not verified.
+- Previous retreat/action-availability PR #3 merged into main as 9c559d6 after Lua 5.1 CI run 53044407452 passed.
+
 ## 2026-12-31 — retreat, extraction and action availability
 - Added confirmed retreat from exploration/events and stamina-based combat escape with a normal enemy response on failure. A distinct result awards collected cargo, remaining supplies and earned XP, halves earned gold, and grants no objective reward or completion credit. Save failures roll back rewards, RNG and state. Pending loot still requires a decision.
 - Combat action buttons now use the same affordability/body-part checks as the simulation; obsolete ordinary cooldowns no longer disable them. Fresh offers contain 2–3 unique biomes. No save migration required.
