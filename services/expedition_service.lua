@@ -4,7 +4,22 @@ local random=require("systems.random")
 local dungeon=require("systems.dungeon_generator")
 local biomes=require("data.dungeons")
 local enemies=require("data.enemies")
+local loot_tables=require("data.loot")
 local M={}
+M.capacity=16
+function M.load(e)
+ local n=e.loot or 0
+ for _,count in pairs(e.supplies or {}) do n=n+count end
+ for _,count in pairs(e.cargo or {}) do n=n+count end
+ return n
+end
+local function drop(e,rng,boss)
+ local t=loot_tables[e.biome or "crypt"]
+ local roll=rng.integer(1,100)
+ local id=(boss or roll<=5+(e.layout.rank or 1)) and t.rare or roll<=35 and t.valuable or t.common
+ if M.load(e)>=M.capacity then e.loot_notice="full";return end
+ e.cargo=e.cargo or {};e.cargo[id]=(e.cargo[id] or 0)+1;e.loot_notice=id
+end
 M.intent=enemies.intent
 local function copy(v)
  if type(v)~="table" then return v end
@@ -55,6 +70,7 @@ function M.start(p,id,offer_id,provisions)
      if count>((d.company.inventory or {})[item] or 0) then return false,"error.not_enough_supplies" end
      if count>0 then d.company.inventory[item]=d.company.inventory[item]-count;d.expedition.supplies[item]=count end
     end
+    if M.load(d.expedition)>M.capacity then return false,"error.pack_full" end
     local rng=random.new(d.rng_state)
     d.expedition.biome=offer.biome
     d.expedition.objective=offer.objective or "find_exit"
@@ -78,6 +94,7 @@ local function finish(d,c,won)
   d.company.gold=d.company.gold+e.gold+20
   d.company.inventory=d.company.inventory or {}
   for id,count in pairs(e.supplies or {}) do d.company.inventory[id]=(d.company.inventory[id] or 0)+count end
+  for id,count in pairs(e.cargo or {}) do d.company.inventory[id]=(d.company.inventory[id] or 0)+count end
   d.company.inventory.ancient_coin=(d.company.inventory.ancient_coin or 0)+e.loot
   c.experience=c.experience+e.xp+40
   d.statistics.expeditions_completed=(d.statistics.expeditions_completed or 0)+1
@@ -175,6 +192,14 @@ local function penalties(enemy)
  end
  return math.min(.85,power),math.min(.6,dodge)
 end
+function M.discard(p,id)
+ return change(p,function(d)
+  local e=d.expedition
+  if not e or e.state~="explore" or not e.cargo or (e.cargo[id] or 0)<1 then return false,"error.action_unavailable" end
+  e.cargo[id]=e.cargo[id]-1
+  return true
+ end)
+end
 function M.use_supply(p,id)
  return change(p,function(d)
   local e=d.expedition;local c=M.character(d)
@@ -201,7 +226,7 @@ function M.advance(p)
   if not e or not c or e.state~="explore" then return false,"error.action_unavailable" end
   local rng=random.new(d.rng_state)
   e.room=e.room+1
-  e.event_result=nil
+  e.event_result=nil;e.loot_notice=nil
   c.survival.hunger=math.min(100,c.survival.hunger+3)
   c.survival.stress=math.min(100,c.survival.stress+2*(stats.calculate(c).stress_gain or 1)*(stats.calculate(c).narrow_passage_stress or 1))
   if not tick(d,c,rng) then d.rng_state=rng.get_state();return true end
@@ -243,7 +268,7 @@ function M.choose(p,choice)
    if e.layout then e.next_node=e.layout.nodes[e.node][choice] end
    if rng.chance(.35) then e.gold=e.gold+8;e.event_result="gold" end
   elseif e.event=="chest" and choice=="open" then
-   if rng.chance(.75) then e.gold=e.gold+15;e.loot=e.loot+1;e.event_result="treasure"
+   if rng.chance(.75) then e.gold=e.gold+15;drop(e,rng,false);e.event_result="treasure"
    else c.survival.stress=math.min(100,c.survival.stress+10);e.event_result="fright" end
   elseif e.event=="trap" and choice=="disarm" then
    if rng.chance(math.min(.9,.3+st.attributes.perception*.035)) then e.gold=e.gold+10;e.event_result="gold"
@@ -325,6 +350,7 @@ function M.attack(p,part,skill)
   e.enemy.health=e.enemy.health-damage
   local received=0
   if e.enemy.health<=0 then
+   if e.enemy.boss or rng.chance(.35) then drop(e,rng,e.enemy.boss) end
    if e.enemy.boss then e.boss_defeated=true;e.gold=e.gold+35;e.xp=e.xp+50 end
    e.state="explore";e.enemy=nil;e.gold=e.gold+12;e.xp=e.xp+25
    d.statistics.enemies_killed=(d.statistics.enemies_killed or 0)+1
