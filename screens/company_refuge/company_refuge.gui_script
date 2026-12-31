@@ -138,11 +138,20 @@ local function scene_node(self,e)
         local light=e.torch or 100
         local shade=.12+.88*light/100
         gui.set_color(n,vmath.vector4(shade,shade,shade,1))
+        -- Nested perspective portals use the existing textured corridor atlas.
+        -- Parent all depth layers to the travel animation root.
+        for _,layer in ipairs(dungeon_view.layers(e)) do
+            local p=layer
+            local tint=vmath.vector4(p.brightness,p.brightness,p.brightness,1)
+            local portal=image(self,"crypt",dungeon_view.frame(e),p.x,1050,p.width,p.height,tint)
+            gui.set_parent(portal,n,true)
+        end
         local visible=dungeon_view.visible(e)
         for i=#visible,1,-1 do
             local tile=visible[i]
-            local scale=.72^(tile.distance-1)
-            local y=1050-155*scale
+            local projection=dungeon_view.project(tile.distance)
+            local scale=projection.scale
+            local y=projection.y
             local enemy=tile.kind=="combat" or tile.kind=="boss"
             local function detail(x,dy,w,h,color)
                 local child=box(self,540+x*scale,y+dy*scale,w*scale,h*scale,color)
