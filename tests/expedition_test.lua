@@ -13,6 +13,21 @@ function M.run()
    c.injuries={};c.negative_quirks={};c.afflictions={}
    return {rng_state=rng.get_state(),statistics={},company={gold=100,inventory={ration=20},roster={c},selected_character_id=c.id,dungeon_offers={{id=1,biome="crypt",rank=1,objective="find_exit"}}}}
   end
+  local enemies=require("data.enemies")
+  for id in pairs(enemies.definitions) do
+   for _,kind in ipairs({"physical","magic"}) do
+    assert(enemies.resistance(id,kind)>0)
+   end
+   for _,kind in ipairs({"poison","stun"}) do
+    local value=enemies.resistance(id,kind)
+    assert(value>=0 and value<=1)
+   end
+  end
+  assert(enemies.resistance("restless_dead","poison")==1)
+  assert(enemies.resistance("crypt_guardian","magic")>1)
+  assert(enemies.resistance("boss_crypt","stun")>enemies.resistance("crypt_guardian","stun"))
+  assert(enemies.resistance("unknown","physical")==1)
+  assert(enemies.resistance("unknown","poison")==0)
   -- Fresh offers honor the approved count and never duplicate biomes.
   for seed=1,50 do
    local offered=profile()
