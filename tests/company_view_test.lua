@@ -146,17 +146,17 @@ function M.run()
                 touch(800,730,800,730)
                 assert(inventory.count(profile,"ash_staff")==count and profile.company.gold==gold-40+resale)
             end
-            touch(540,68,540,68)
+            touch(540,900,540,1250)
             assert(self.page=="town" and current_frame("town_map","town_map"))
         end
-        touch(540,68,540,68);assert(self.page=="hub")
+        touch(540,900,540,1250);assert(self.page=="hub")
         touch(850,1000,250,1000);assert(self.page=="town")
         touch(250,1000,850,1000);assert(self.page=="hub")
         profile.company.roster[1].injuries={"bleeding"}
         on_message(self,"open_refuge")
         touch(540,423,540,423)
         assert(self.page=="building" and self.building=="Sanitarium" and self.building_parent=="hub")
-        touch(540,68,540,68);assert(self.page=="hub")
+        touch(540,900,540,1250);assert(self.page=="hub")
         profile.company.roster[1].busy=true
         on_message(self,"open_refuge")
         assert(current_frame("refuge","refuge_empty"))
