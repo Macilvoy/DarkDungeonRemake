@@ -261,4 +261,7 @@ return {
     ["condition_desc.masochism"]="Defense reduced by 15%.",
     ["ui.no_conditions"]="No conditions",
     ["ui.condition_description_unknown"]="No description available",
+    ["ui.damage_dealt"]="Damage dealt:",
+    ["ui.damage_received"]="Received:",
+    ["error.not_enough_mind"]="Not enough mind",
 }
