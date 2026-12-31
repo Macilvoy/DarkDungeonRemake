@@ -18,11 +18,26 @@ local function transaction(p,fn)
  return true
 end
 function M.count(p,id) return (p.company.inventory or {})[id] or 0 end
-function M.buy(p,id,shop)
+local function stock_day(now) return math.floor((now or os.time())/86400) end
+function M.stock(p,id,now)
+ local item=items[id]
+ if not item or not item.stock then return nil end
+ local market=p.company.market_stock
+ if not market or market.day<stock_day(now) then return item.stock end
+ return market.remaining[id] or item.stock
+end
+function M.buy(p,id,shop,now)
  local item=items[id]
  if not item or item.loot or item.shop~=shop then return false,"error.item_unavailable" end
  return transaction(p,function(c,d)
   if c.gold<item.price then return false,"error.not_enough_gold" end
+  if item.stock then
+   local day=stock_day(now)
+   local remaining=M.stock(d,id,now)
+   if remaining<=0 then return false,"error.item_unavailable" end
+   if not c.market_stock or c.market_stock.day<day then c.market_stock={day=day,remaining={}} end
+   c.market_stock.remaining[id]=remaining-1
+  end
   c.gold=c.gold-item.price
   c.inventory[id]=(c.inventory[id] or 0)+1
   if item.slot then instances.add(d,id) end
