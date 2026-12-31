@@ -5,7 +5,7 @@ local injuries=require("data.injuries").definitions
 local M={}
 local skills=require("data.skills")
 local categories={injuries=injuries,negative_quirks=require("data.quirks").definitions,afflictions=require("data.afflictions").definitions}
-local severity={damaged_knee=2,fractured_arm=3,damaged_ribs=3,claustrophobic=2,cowardly=2,clumsy=1,frail=3,nervous=1,paranoia=3,hopelessness=3,irrationality=2,masochism=3}
+local severity={bleeding=1,poisoned=2,infection=3,damaged_knee=2,fractured_arm=3,damaged_ribs=3,claustrophobic=2,cowardly=2,clumsy=1,frail=3,nervous=1,paranoia=3,hopelessness=3,irrationality=2,masochism=3}
 function M.options(c,building)
     local rule=rules[building]
     local result={}
