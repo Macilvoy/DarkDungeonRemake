@@ -704,8 +704,34 @@ render=function(self)
         local e=self.profile.expedition
         local c=expedition.character(self.profile)
         if e and c then
+            local function snapshot(hero)
+                local seen={}
+                for _,category in ipairs({"injuries","afflictions","negative_quirks","positive_quirks"}) do
+                    for _,id in ipairs(hero[category] or {}) do seen[category..":"..id]=true end
+                end
+                for part,body in pairs(hero.body_parts or {}) do
+                    if body.missing then seen["missing:"..part]=true end
+                end
+                return seen
+            end
+            local before=snapshot(c)
             local function act(ok,err)
                 self.notice=ok and "" or L.t(err)
+                if ok then
+                    local hero=expedition.character(self.profile)
+                    if hero then
+                        local gained={}
+                        for key in pairs(snapshot(hero)) do
+                            if not before[key] then
+                                local category,id=key:match("^([^:]+):(.+)$")
+                                local def=definitions[category] and definitions[category][id]
+                                gained[#gained+1]=category=="missing" and (L.t("ui.missing_limb").." "..L.t("part."..id)) or (def and L.content(def.name) or id)
+                            end
+                        end
+                        table.sort(gained)
+                        if #gained>0 then self.condition_notice=table.concat(gained," / ") end
+                    end
+                end
                 render(self)
             end
             if e.state=="explore" or e.state=="combat" or e.state=="event" then
@@ -876,6 +902,11 @@ render=function(self)
         end
     end
     if self.page~="hub" and self.page~="expedition" then label(self,540,45,L.t("ui.swipe_up_to_return"),1.1) end
+    if self.page=="expedition" and self.condition_notice then
+        box(self,540,680,980,150,vmath.vector4(.15,.045,.035,.98))
+        expedition_label(self,540,720,self.condition_notice,2.8,940)
+        expedition_button(self,540,650,420,60,L.t("ui.close_status"),function() self.condition_notice=nil;render(self) end)
+    end
     if self.notice~="" then
         if self.page=="expedition" then
             box(self,540,335,980,52,vmath.vector4(.08,.045,.025,.96))
