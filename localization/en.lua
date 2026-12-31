@@ -1,5 +1,15 @@
 -- Generated from JSON; do not edit.
 return {
+ ["item.torch"]="Torch",
+ ["ui.torch"]="Torchlight",
+ ["ui.stamina"]="Stamina",
+ ["ui.sneak"]="Sneak",
+ ["ui.extinguish"]="Extinguish torch",
+ ["skill.catch_breath"]="Catch breath",
+ ["error.not_enough_stamina"]="Not enough stamina",
+ ["surprise.enemy_surprised"]="Enemy surprised!",
+ ["surprise.hero_surprised"]="Ambushed!",
+ ["surprise.normal"]="Normal encounter",
     ["ui.status_effects"]="Status effects",
     ["ui.close_status"]="Close status",
     ["content.hunger"]="Hunger",
