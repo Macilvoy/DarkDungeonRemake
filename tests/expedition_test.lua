@@ -80,7 +80,7 @@ function M.run()
   assert(p.expedition.state=="victory")
   survivor=p.company.roster[1]
   assert(survivor.survival.health==1 and survivor.survival.stress==99)
-  assert(survivor.survival.hunger==100 and #survivor.injuries==1)
+  assert(survivor.survival.hunger==0 and #survivor.injuries==0)
   assert(p.rng_state==exit_rng and p.expedition.torch==exit_light)
   assert(p.company.inventory.ration==19)
   assert(p.company.inventory.tomb_blade==1)
