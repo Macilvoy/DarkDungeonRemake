@@ -913,19 +913,18 @@ render=function(self)
                         end
                         expedition_button(self,540,145,940,98,L.t("ui.close_pack"),function() self.pack_open=false;render(self) end)
                     else
-                        local function advance(approach)
+                        local function advance()
                             if self.animating then return end
                             self.animating=true
                             -- Move the perspective camera by one complete tile.
                             -- No simulation mutation until the animation finishes.
                             self.travel={elapsed=0,next_frame=0,finish=function()
                                 self.animating=false
-                                act(expedition.advance(self.profile,approach))
+                                act(expedition.advance(self.profile))
                             end}
                         end
                         self.buttons[#self.buttons+1]={node=scene,fn=advance}
-                        expedition_button(self,285,268,450,105,L.t("ui.advance"),advance)
-                        expedition_button(self,795,268,450,105,L.t("ui.sneak"),function() advance("sneak") end)
+                        expedition_button(self,540,268,940,105,L.t("ui.advance"),advance)
                         expedition_button(self,285,55,450,65,L.t("ui.extinguish"),function() act(expedition.extinguish(self.profile)) end)
                         expedition_button(self,795,55,450,65,L.t("ui.retreat"),confirm_retreat)
                         expedition_button(self,540,145,940,98,L.t("ui.pack").." "..expedition.load(e).."/"..expedition.capacity,function() self.pack_open=true;self.pack_page=1;render(self) end)
