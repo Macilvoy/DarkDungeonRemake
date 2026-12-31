@@ -725,11 +725,11 @@ render=function(self)
                             if not before[key] then
                                 local category,id=key:match("^([^:]+):(.+)$")
                                 local def=definitions[category] and definitions[category][id]
-                                gained[#gained+1]=category=="missing" and (L.t("ui.missing_limb").." "..L.t("part."..id)) or (def and L.content(def.name) or id)
+                                gained[#gained+1]={name=category=="missing" and (L.t("ui.missing_limb").." "..L.t("part."..id)) or (def and L.content(def.name) or id),description=def and L.t("condition_desc."..id) or "",positive=category=="positive_quirks"}
                             end
                         end
-                        table.sort(gained)
-                        if #gained>0 then self.condition_notice=table.concat(gained," / ") end
+                        table.sort(gained,function(a,b) return a.name<b.name end)
+                        if #gained>0 then self.condition_notice=gained end
                     end
                 end
                 render(self)
@@ -902,10 +902,19 @@ render=function(self)
         end
     end
     if self.page~="hub" and self.page~="expedition" then label(self,540,45,L.t("ui.swipe_up_to_return"),1.1) end
-    if self.page=="expedition" and self.condition_notice then
-        box(self,540,680,980,150,vmath.vector4(.15,.045,.035,.98))
-        expedition_label(self,540,720,self.condition_notice,2.8,940)
-        expedition_button(self,540,650,420,60,L.t("ui.close_status"),function() self.condition_notice=nil;render(self) end)
+    if self.page=="expedition" and self.condition_notice and #self.condition_notice>0 then
+        local entry=self.condition_notice[1]
+        self.buttons={}
+        box(self,540,960,1080,1920,vmath.vector4(0,0,0,.72))
+        box(self,540,960,980,460,entry.positive and vmath.vector4(.07,.16,.10,.99) or vmath.vector4(.19,.045,.035,.99))
+        expedition_label(self,540,1110,entry.positive and "POSITIVE CONDITION" or "NEW CONDITION",2.2,940)
+        expedition_label(self,540,1010,entry.name,3.6,940)
+        if entry.description~="" then expedition_label(self,540,925,entry.description,2.1,900) end
+        expedition_button(self,540,790,600,90,L.t("ui.close_status"),function()
+            table.remove(self.condition_notice,1)
+            if #self.condition_notice==0 then self.condition_notice=nil end
+            render(self)
+        end)
     end
     if self.notice~="" then
         if self.page=="expedition" then
