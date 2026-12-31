@@ -18,7 +18,7 @@ end
 local function drop(e,rng,boss)
  local t=loot_tables[e.biome or "crypt"]
  local roll=rng.integer(1,100)
- local id=(boss or roll<=5+(e.layout.rank or 1)) and t.rare or roll<=35 and t.valuable or t.common
+ local id=(boss or roll<=5+((e.layout or {}).rank or 1)) and t.rare or roll<=35 and t.valuable or t.common
  if M.load(e)>=M.capacity then e.loot_notice="full";e.pending_loot=id;return end
  e.cargo=e.cargo or {};e.cargo[id]=(e.cargo[id] or 0)+1;e.loot_notice=id
 end
@@ -102,11 +102,13 @@ local function finish(d,c,won)
   d.company.inventory=d.company.inventory or {}
   for id,count in pairs(e.supplies or {}) do d.company.inventory[id]=(d.company.inventory[id] or 0)+count end
   instances.ensure(d)
-  for id,count in pairs(e.cargo or {}) do
+  local cargo_ids={} for id in pairs(e.cargo or {}) do cargo_ids[#cargo_ids+1]=id end;table.sort(cargo_ids)
+  for _,id in ipairs(cargo_ids) do
+   local count=e.cargo[id]
    d.company.inventory[id]=(d.company.inventory[id] or 0)+count
    if item_defs[id] and item_defs[id].slot then for i=1,count do instances.add(d,id) end end
   end
-  d.company.inventory.ancient_coin=(d.company.inventory.ancient_coin or 0)+e.loot
+  d.company.inventory.ancient_coin=(d.company.inventory.ancient_coin or 0)+(e.loot or 0)
   c.experience=c.experience+e.xp+40
   d.statistics.expeditions_completed=(d.statistics.expeditions_completed or 0)+1
  else
@@ -264,6 +266,7 @@ function M.advance(p)
   local tile=e.layout.nodes[next_id]
   if tile.kind=="exit" then
    if e.objective=="recover_relics" and (e.relics or 0)<2 or e.objective=="defeat_boss" and not e.boss_defeated then return false,"error.objective_incomplete" end
+   d.rng_state=rng.get_state()
    finish(d,c,true)
   elseif tile.kind=="combat" or tile.kind=="boss" then
    e.state="combat";local biome=biomes.biomes[e.biome or "crypt"];e.enemy={id=rng.choice(enemies.families[e.biome or "crypt"]),health=12+math.floor(e.room/3)+((e.layout.rank or 1)-1)*5+biome.health,attack=5+math.floor(e.room/6)+((e.layout.rank or 1)-1)*2+biome.attack};e.combat_log=nil
@@ -273,7 +276,7 @@ function M.advance(p)
   elseif tile.kind~="empty" then
    e.event=tile.kind;e.state="event"
   end
-  d.rng_state=rng.get_state()
+  if e.state~="victory" then d.rng_state=rng.get_state() end
   return true
  end)
 end
