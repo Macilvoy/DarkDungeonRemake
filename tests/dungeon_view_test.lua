@@ -15,6 +15,12 @@ function M.run()
     assert(view.scene(cycle,0).end_z==view.tile_length)
     local scene=view.scene(preview,0)
     assert(scene.terminal=="junction" and #scene.objects==1 and scene.objects[1].frame=="crypt_guardian")
+    preview.layout.nodes.b.extra_enemy_id="restless_dead"
+    local mixed_scene=view.scene(preview,0)
+    assert(#mixed_scene.objects==2 and mixed_scene.objects[1].offset<0 and mixed_scene.objects[2].offset>0)
+    assert(mixed_scene.objects[1].id~=mixed_scene.objects[2].id)
+    preview.torch=0;assert(#view.scene(preview,0).objects==1)
+    preview.torch=100;preview.layout.nodes.b.extra_enemy_id=nil
     local motion=view.scene(preview,.5)
     assert(math.abs(scene.objects[1].z-motion.objects[1].z-view.tile_length*.5)<.001)
     assert(view.project(2).width>view.project(5).width)
@@ -54,7 +60,7 @@ function M.run()
         save.load=function()return profile end
         assert(expedition.start(profile,"hero",1,{ration=2}))
         local e=profile.expedition
-        e.layout={rank=1,nodes={a={next="b"},b={kind="empty",next="c"},c={kind="combat",next="d"},d={kind="exit"}}}
+        e.layout={rank=1,nodes={a={next="b"},b={kind="empty",next="c"},c={kind="combat",enemy_id="crypt_guardian",extra_enemy_id="restless_dead",next="d"},d={kind="exit"}}}
         e.node="a"
         local nodes,animation={},nil
         local textures={};local uploads=0
@@ -152,6 +158,10 @@ function M.run()
         finish();assert(profile.expedition.room==1 and has_texture("corridor_view") and not self.animating and uploads>=3)
         tap(285,268);finish()
         assert(profile.expedition.state=="combat" and has_texture("encounters","rear_knight") and has_texture("encounters",view.enemy_frame(profile.expedition.enemy.id)))
+        assert(has_texture("encounters","restless_dead") and #expedition.enemies(profile.expedition)==2)
+        tap(540,1550);assert(self.combat_enemy_index==2)
+        tap(540,1550);assert(self.combat_enemy_index==1)
+        tap(540,1550);assert(self.combat_enemy_index==2)
         local old_part=self.combat_part
         tap(540,305)
         assert(self.combat_part~=nil and self.combat_part~=old_part)
@@ -165,12 +175,13 @@ function M.run()
         tap(286,220);assert(animation and self.animating)
         finish();assert(not self.animating)
         assert(profile.expedition.combat_log or profile.expedition.state~="combat")
+        assert(profile.expedition.combat_log.target_slot==2)
         -- Confirm escape through the UI, then close the distinct retreat result.
         if profile.expedition.state=="combat" then
             tap(795,505);assert(self.retreat_confirm)
             tap(285,815);assert(not self.retreat_confirm)
         end
-        profile.expedition.state="explore";profile.expedition.enemy=nil
+        profile.expedition.state="explore";profile.expedition.enemy=nil;profile.expedition.reinforcements=nil
         -- Force a render by opening/closing the status panel.
         tap(785,1785);tap(540,500)
         profile.company.roster[1].survival.health=0

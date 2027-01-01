@@ -15,7 +15,7 @@ function M.create()
     p.company.dungeon_offers={{id=1,biome="crypt",rank=1,objective="find_exit"}}
     p.rng_state=rng.get_state()
     assert(require("services.expedition_service").start(p,hero.id,1,{ration=2,torch=2,bandage=1,healing_salve=1}))
-    p.expedition.layout={rank=1,nodes={a={next="b"},b={kind="empty",next="c"},c={kind="combat",enemy_id="crypt_guardian",next="d"},d={kind="junction",left="e",right="f"},e={kind="chest"},f={kind="exit"}}}
+    p.expedition.layout={rank=1,nodes={a={next="b"},b={kind="empty",next="c"},c={kind="combat",enemy_id="crypt_guardian",extra_enemy_id="restless_dead",next="d"},d={kind="junction",left="e",right="f"},e={kind="chest"},f={kind="exit"}}}
     p.expedition.node="a";p.expedition.torch=100
     assert(require("services.save_service").save(p))
     return p
