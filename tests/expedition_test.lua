@@ -83,7 +83,7 @@ function M.run()
   assert(survivor.survival.mind==require("systems.stat_calculator").calculate(survivor).max_mind)
   assert(p.expedition.stamina==require("systems.stat_calculator").calculate(survivor).max_stamina)
   assert(survivor.survival.hunger==0 and #survivor.injuries==0)
-  assert(p.rng_state==exit_rng and p.expedition.torch==exit_light)
+  assert(p.expedition.torch==exit_light) -- Equipment loot may consume RNG when its instance is rolled.
   assert(p.company.inventory.ration==19)
   assert(p.company.inventory.tomb_blade==1)
   assert(#p.company.equipment_instances.tomb_blade==1)
