@@ -71,6 +71,8 @@ function M.run()
   p.expedition.boss_defeated=true
   local survivor=p.company.roster[1]
   survivor.survival.health=1
+  survivor.survival.mind=0;survivor.mind_broken=true
+  p.expedition.status_damage={{id="bleeding",hp=1,mind=0}};p.expedition.health_notice="critical"
   survivor.survival.hunger=100
   survivor.survival.stress=99
   survivor.injuries={"bleeding"}
@@ -83,6 +85,7 @@ function M.run()
   assert(survivor.survival.mind==require("systems.stat_calculator").calculate(survivor).max_mind)
   assert(p.expedition.stamina==require("systems.stat_calculator").calculate(survivor).max_stamina)
   assert(survivor.survival.hunger==0 and #survivor.injuries==0)
+  assert(not survivor.mind_broken and not p.expedition.health_notice and not p.expedition.status_damage)
   assert(p.expedition.torch==exit_light) -- Equipment loot may consume RNG when its instance is rolled.
   assert(p.company.inventory.ration==19)
   assert(p.company.inventory.tomb_blade==1)
@@ -239,6 +242,67 @@ function M.run()
   save.save=function()return false end
   assert(not expedition.attack(order,"torso","catch_breath") and order.expedition.turns.hero==before_order)
   save.save=function()return true end
+  -- Enemy intent is affordable at the next response, including exactly the
+  -- passive recovery from the hero turn; opening ambushes do not get it.
+  local foe={id="crypt_guardian",turn=0,stamina=10,max_stamina=50}
+  assert(expedition.intent(foe)=="strike" and expedition.intent(foe,true)=="catch_breath")
+  foe.stamina=9;assert(expedition.intent(foe)=="catch_breath")
+  foe.turn=1;foe.stamina=20;assert(expedition.intent(foe)=="strike")
+  foe.stamina=40;assert(expedition.intent(foe)=="crush")
+  foe.parts={left_arm=0,right_arm=0,torso=10};assert(expedition.intent(foe)=="strike")
+  local effects=require("systems.combat_effects")
+  local tactical=combat();local th=tactical.company.roster[1]
+  th.skills={"meditate","slash","shield_bash","cleave","poison_strike","fireball"}
+  th.survival.mind=stats.calculate(th).max_mind;th.attributes.agility=1
+  tactical.expedition.stamina=40;tactical.expedition.enemy.stamina=0
+  assert(expedition.attack(tactical,"torso","meditate"))
+  assert(effects.active(tactical.expedition,"focused") and tactical.expedition.effects.focused==2)
+  save.save=function()return false end
+  assert(not expedition.attack(tactical,"torso","catch_breath") and tactical.expedition.effects.focused==2)
+  save.save=function()return true end
+  assert(expedition.attack(tactical,"torso","catch_breath") and tactical.expedition.effects.focused==1)
+  assert(expedition.attack(tactical,"torso","catch_breath") and not effects.active(tactical.expedition,"focused"))
+  -- Refresh never stacks and independent buffs/debuffs combine.
+  effects.apply(tactical.expedition,"focused",2);effects.apply(tactical.expedition,"focused",2)
+  effects.apply(tactical.expedition,"shaken",2)
+  assert(tactical.expedition.effects.focused==2 and math.abs(effects.accuracy(tactical.expedition)-.05)<.001)
+  assert(#expedition.combat_effects(tactical.expedition)==2)
+  -- A low-health, limb-wounded normal enemy telegraphs a defensive turn.
+  tactical=combat();local te=tactical.expedition.enemy
+  te.health=25;te.max_health=100;te.turn=2;te.stamina=40
+  te.parts={torso=100,head=45,left_arm=0,right_arm=35,left_leg=35,right_leg=35}
+  te.part_max={torso=100,head=45,left_arm=35,right_arm=35,left_leg=35,right_leg=35}
+  assert(expedition.intent(te)=="brace")
+  assert(expedition.attack(tactical,"torso","catch_breath"))
+  assert(tactical.expedition.combat_log.enemy_action=="brace" and tactical.expedition.combat_log.received==0)
+  assert(effects.active(tactical.expedition.enemy,"braced") and tactical.expedition.enemy.stamina==38)
+  assert(expedition.attack(tactical,"torso","catch_breath") and not effects.active(tactical.expedition.enemy,"braced"))
+  -- A successful bash weakens two enemy responses, even when one is stunned.
+  tactical=combat();th=tactical.company.roster[1];th.skills={"shield_bash"};tactical.expedition.stamina=40;tactical.rng_state=1
+  assert(expedition.attack(tactical,"torso","shield_bash"))
+  assert(tactical.expedition.combat_log.hit and tactical.expedition.enemy.effects.weakened==1)
+  assert(expedition.attack(tactical,"torso","catch_breath") and not effects.active(tactical.expedition.enemy,"weakened"))
+  tactical=combat();th=tactical.company.roster[1];th.skills={"cleave","poison_strike","fireball","slash","arcane_bolt"};tactical.expedition.stamina=100
+  local allowed,why=expedition.action_status(th,tactical.expedition,"cleave")
+  assert(not allowed and why=="error.requires_blade")
+  assert(expedition.action_status(th,tactical.expedition,"slash"))
+  th.equipment.weapon="iron_sword";assert(expedition.action_status(th,tactical.expedition,"cleave"))
+  assert(not expedition.action_status(th,tactical.expedition,"poison_strike"))
+  th.equipment.weapon="iron_dagger";assert(expedition.action_status(th,tactical.expedition,"poison_strike"))
+  th.equipment.weapon="crystal_staff";assert(expedition.action_status(th,tactical.expedition,"fireball"))
+  th.body_parts.left_arm.missing=true;th.body_parts.right_arm.missing=true
+  assert(not expedition.action_status(th,tactical.expedition,"fireball"))
+  assert(expedition.action_status(th,tactical.expedition,"arcane_bolt"))
+  -- Real overflow from opening a chest; a legacy coin stack must be discardable.
+  local overflow=profile();assert(expedition.start(overflow,"hero",1,{ration=15}))
+  overflow.expedition.loot=1;overflow.expedition.state="event";overflow.expedition.event="chest";overflow.rng_state=1
+  assert(expedition.choose(overflow,"open") and overflow.expedition.pending_loot and expedition.load(overflow.expedition)==16)
+  assert(not expedition.take_loot(overflow))
+  assert(expedition.discard(overflow,"ancient_coin","legacy") and overflow.expedition.pending_loot)
+  save.save=function()return false end
+  assert(not expedition.take_loot(overflow) and overflow.expedition.pending_loot and expedition.load(overflow.expedition)==15)
+  save.save=function()return true end
+  assert(expedition.take_loot(overflow) and not overflow.expedition.pending_loot and expedition.load(overflow.expedition)==16)
   -- New condition history is recorded once, with encounter context, only
   -- after a successful save. A failed write must not leak an acquired injury.
   local history=profile()

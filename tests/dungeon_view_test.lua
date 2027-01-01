@@ -129,11 +129,23 @@ function M.run()
         tap(540,145);assert(self.pack_open)
         tap(540,1050);assert(not animation and not self.travel and profile.expedition.room==0)
         tap(540,145);assert(not self.pack_open)
-        profile.expedition.pending_loot="ancient_coin"
-        tap(540,145);assert(self.pack_open)
-        tap(540,145);assert(self.pack_open and profile.expedition.pending_loot)
+        -- Opening an actual chest with a full bag forces the pack open.
+        profile.expedition.state="event";profile.expedition.event="chest"
+        profile.expedition.loot=14;profile.rng_state=1
+        on_message(self,"open_refuge")
+        tap(540,270);finish();assert(self.pack_open and profile.expedition.pending_loot)
+        assert(expedition.load(profile.expedition)==16)
+        local pending=profile.expedition.pending_loot
+        tap(305,270);assert(profile.expedition.pending_loot==pending) -- full, take disabled
+        tap(540,145);tap(785,1785);tap(795,55)
+        on_input(self,"name_cancel",{pressed=true})
+        assert(self.pack_open and not self.status_open and not self.retreat_confirm)
         tap(540,1050);assert(not self.travel and profile.expedition.room==0)
-        tap(775,270);assert(not profile.expedition.pending_loot)
+        -- Reload retains mandatory modal; discarding coins frees one slot.
+        self.pack_open=false;on_message(self,"open_refuge");assert(self.pack_open)
+        tap(875,1352);assert(expedition.load(profile.expedition)==15 and profile.expedition.pending_loot==pending)
+        tap(540,145);assert(self.pack_open)
+        tap(305,270);assert(not profile.expedition.pending_loot and expedition.load(profile.expedition)==16)
         tap(540,145);assert(not self.pack_open)
         tap(540,1050);assert(self.travel and self.animating)
         tap(540,268);assert(profile.expedition.room==0)
@@ -171,6 +183,17 @@ function M.run()
         tap(795,55);assert(self.retreat_confirm)
         tap(795,815);assert(profile.expedition.state=="retreat" and not self.retreat_confirm)
         assert(not has_text("CRITICAL") and profile.company.roster[1].alive)
+        on_input(self,"name_cancel",{pressed=true});assert(not profile.expedition and self.page=="hub")
+        -- A persisted death result never shows loot, rewards, or condition history.
+        profile.company.dungeon_offers={{id=1,biome="crypt",rank=1,objective="find_exit"}}
+        assert(expedition.start(profile,"hero",1,{}))
+        profile.expedition.state="death";profile.company.roster[1].alive=false
+        profile.expedition.condition_history={{category="injuries",id="bleeding",room=2,source="combat"}}
+        profile.expedition.reward_gold=100;profile.expedition.cargo={ancient_coin=3}
+        self.result_tab="conditions";on_message(self,"open_refuge")
+        assert(has_text("Adventurer lost") or has_text("Adventurer Lost"))
+        assert(not has_text("Conditions acquired") and not has_text("Bleeding") and not has_text("Ancient Coin"))
+        assert(not self.condition_notice)
         on_input(self,"name_cancel",{pressed=true});assert(not profile.expedition and self.page=="hub")
         final(self);assert(not next(textures))
     end)

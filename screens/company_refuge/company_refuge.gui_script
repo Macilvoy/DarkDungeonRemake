@@ -890,6 +890,7 @@ render=function(self)
                     if self.pack_open then
                         if e.pending_loot then self.buttons={} end
                         local entries={}
+                        if (e.loot or 0)>0 then entries[#entries+1]={id="ancient_coin",category="legacy",count=e.loot} end
                         for _,category in ipairs({"supplies","cargo"}) do
                             local ids={} for id,count in pairs(e[category] or {}) do if count>0 then ids[#ids+1]=id end end;table.sort(ids)
                             for _,id in ipairs(ids) do entries[#entries+1]={id=id,category=category,count=e[category][id]} end
@@ -945,6 +946,18 @@ render=function(self)
                     expedition_label(self,290,1491,L.t("ui.hp")..e.enemy.health,2.4,410)
                     expedition_label(self,780,1491,L.t("intent."..expedition.intent(e.enemy)),2.2,480)
                     expedition_meter(self,540,1440,950,e.enemy.health,e.enemy.max_health or e.enemy.health,vmath.vector4(.65,.19,.13,1))
+                    expedition_label(self,540,1395,L.t("ui.stamina").." "..(e.enemy.stamina or 50).."/"..(e.enemy.max_stamina or 50),2.1)
+                    local active_effects={}
+                    for _,actor in ipairs({{data=e,label="ui.hero_effect"},{data=e.enemy,label="ui.enemy_effect"}}) do
+                        for _,effect in ipairs(expedition.combat_effects(actor.data)) do
+                            active_effects[#active_effects+1]=L.t(actor.label).." "..L.t("combat_effect."..effect.id).." "..effect.turns
+                        end
+                    end
+                    if (e.enemy.poison or 0)>0 then active_effects[#active_effects+1]=L.t("ui.enemy_effect").." "..L.t("combat_effect.poisoned").." "..e.enemy.poison end
+                    if #active_effects>0 then
+                        box(self,540,1350,960,65,vmath.vector4(.045,.035,.025,.92))
+                        expedition_label(self,540,1350,table.concat(active_effects," | "),2.05,920)
+                    end
                     local wounds=expedition.wounds(e.enemy)
                     if #wounds>0 then
                         local summary={}
@@ -961,6 +974,9 @@ render=function(self)
                         local result=e.refused_action and (L.t("ui.action_refused").." | ") or e.combat_log.skill=="flee" and (L.t("ui.flee_failed").." | ") or e.combat_log.skill=="opening_enemy" and (L.t("surprise.hero_surprised").." | ") or ""
                         local action=e.combat_log.enemy_action
                         local outcome=action and action~="none" and (" | "..L.t("combat_outcome."..action)) or ""
+                        local hit=e.combat_log.critical and "critical_hit" or e.combat_log.missed and "miss" or nil
+                        if hit then result=result..L.t("combat_outcome."..hit).." | " end
+                        if (e.combat_log.poison_damage or 0)>0 then result=result..L.t("combat_effect.poisoned").." +"..e.combat_log.poison_damage.." | " end
                         expedition_label(self,540,397,result..L.t("ui.damage_dealt").." "..e.combat_log.damage.." | "..L.t("ui.damage_received").." "..e.combat_log.received..outcome,2.3)
                     end
                     expedition_button(self,285,505,450,64,L.t("ui.pack"),function() self.combat_pack=not self.combat_pack;render(self) end)
@@ -984,7 +1000,6 @@ render=function(self)
                     end)
                     local actions={} for _,id in ipairs(c.skills or {}) do actions[#actions+1]=id end
                     actions[#actions+1]="catch_breath"
-                    expedition_label(self,540,1395,L.t("ui.stamina").." "..(e.enemy.stamina or 50).."/"..(e.enemy.max_stamina or 50),2.1)
                     if not e.combat_log and e.surprise then expedition_label(self,540,397,L.t("surprise."..e.surprise),2.5) end
                     for i,id in ipairs(actions) do
                         local skill=id
@@ -1075,14 +1090,10 @@ render=function(self)
                 local function show_tab(tab)
                     self.result_tab=tab;self.result_page=1;render(self)
                 end
-                if e.state~="death" then
-                    expedition_button(self,285,1040,450,78,L.t("ui.result_loot"),function() show_tab("loot") end)
+                expedition_button(self,285,1040,450,78,L.t("ui.result_loot"),function() show_tab("loot") end)
                     expedition_button(self,795,1040,450,78,L.t("ui.result_conditions"),function() show_tab("conditions") end)
-                else
-                    expedition_label(self,540,1040,L.t("ui.result_conditions"),3.0)
-                end
                 local entries={}
-                if self.result_tab=="conditions" or e.state=="death" then
+                if self.result_tab=="conditions" then
                     for _,record in ipairs(e.condition_history or {}) do
                         local def=definitions[record.category] and definitions[record.category][record.id]
                         local name=record.category=="missing" and (L.t("ui.missing_limb").." "..L.t("part."..record.id)) or def and L.content(def.name) or record.id

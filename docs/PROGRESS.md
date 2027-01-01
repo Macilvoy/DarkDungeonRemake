@@ -1,5 +1,10 @@
 # Progress — 2027-01-01
 
+## 2027-01-01 — combat tactics and extraction/inventory hardening
+- Enemy stamina-aware telegraphs, limb-sensitive heavy attacks, and situational defensive brace. Persistent temporary combat effects from meditate, terror/hex, shield bash, and brace. Hit/miss/critical/poison feedback and visible effect turns; advanced skill weapon requirements with starter actions still available unarmed.
+- Cleared stale breakdown and damage notices on extraction; mandatory overflow inventory handles old coin stacks and reopening a saved full pack. Regression tests exercise a real chest drop, disabled Take, discard, save rollback, and separate death result. The previous user-requested HP/Mind/stamina restoration, hunger/bleed/poison reset and reduced stamina recovery remain intact.
+- All eight local regression suites passed with `luatex --luaonly tests/run.lua`. New combat tuning is provisional. Native smoke and device/playtest acceptance are separate; multi-enemy/party turns and town events are not implemented in this slice.
+
 ## 2027-01-01 — projected dungeon and combat visuals
 - Procedural textured first-person corridors for all four biomes; tile-space perspective, depth fog, torch visibility, stop-at-junction/door/exit rules, camera travel and darkness eye markers. Original class-specific rear heroes, enemy/prop sprites, and status icon atlas.
 - Class and enemy silhouettes now appear separately in fight scenes with attack, reaction, evasion and defeat feedback. New condition reveal and persistent acquisition history; separate paginated results and loot. All eight Lua suites pass locally. Native Defold 1.14.2 Linux portrait smoke passed (run 53049543994); real screenshot inspection covers exploration before/after a step, combat entry, and completed Guard turn. Lua 5.1 CI run 53049543916 also passed. PR #6 merged as d2d9d34. Device and full menu acceptance remain open.
