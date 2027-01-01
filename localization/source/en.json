@@ -480,5 +480,7 @@
   "ui.enemy_effect": "Enemy:",
   "error.requires_blade": "Requires sword",
   "error.requires_dagger": "Requires dagger",
-  "error.requires_staff": "Requires staff"
+  "error.requires_staff": "Requires staff",
+  "ui.targeted": "TARGETED",
+  "ui.tap_target": "Tap to target"
 }

@@ -1,5 +1,9 @@
 # Progress — 2027-01-01
 
+## 2027-01-01 — mixed enemy encounters
+- Generated and saved two-enemy formations, separate actor anatomy/status/stamina/turns, selectable targets, normalized passive recovery, independent enemy responses, ambush turns, promotion after kills, and per-foe effects. Hero death stops all further responses; the tile isn't cleared or loot rolled until all enemies fall. Existing single-enemy saves use their original representation.
+- Exploration shows both silhouettes in lit tiles; combat shows both creatures with separate HP bars, selection indicator, target detail, and sequential attack feedback. Updated native fixture exercises two foes and cycles the selected enemy. Eight local suites pass; native group smoke and device acceptance must be checked separately. Provisional group frequency and stats, party initiative and multiplayer remain open.
+
 ## 2027-01-01 — combat tactics and extraction/inventory hardening
 - Enemy stamina-aware telegraphs, limb-sensitive heavy attacks, and situational defensive brace. Persistent temporary combat effects from meditate, terror/hex, shield bash, and brace. Hit/miss/critical/poison feedback and visible effect turns; advanced skill weapon requirements with starter actions still available unarmed.
 - Cleared stale breakdown and damage notices on extraction; mandatory overflow inventory handles old coin stacks and reopening a saved full pack. Regression tests exercise a real chest drop, disabled Take, discard, save rollback, and separate death result. The previous user-requested HP/Mind/stamina restoration, hunger/bleed/poison reset and reduced stamina recovery remain intact.

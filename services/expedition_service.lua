@@ -35,11 +35,11 @@ local function can_crush(enemy)
  end
  return arms==0 or usable>0
 end
--- The public telegraph predicts the two points recovered at the end of the
--- hero action. Opening ambushes have no preceding hero turn.
-function M.intent(enemy,opening)
+-- The telegraph predicts passive recovery before the intended response.
+-- Opening ambushes use actual current stamina.
+function M.intent(enemy,opening,recovery)
  local intent=enemies.intent(enemy)
- local stamina=math.min(enemy.max_stamina or 50,(enemy.stamina or 50)+(opening and 0 or 2))
+ local stamina=math.min(enemy.max_stamina or 50,(enemy.stamina or 50)+(opening and 0 or (recovery or 2)))
  if enemy.boss and enemy.max_health and enemy.health<=enemy.max_health/2 and (enemy.turn or 0)%3==2 then
   intent=({boss_crypt="hex",boss_caverns="frenzy",boss_sewers="spores",boss_woods="regrow"})[enemy.id] or intent
  elseif not enemy.boss and enemy.max_health and enemy.health<=enemy.max_health*.3 and (enemy.turn or 0)%3==2 and #M.wounds(enemy)>0 and stamina>=6 then
@@ -52,6 +52,26 @@ function M.intent(enemy,opening)
  return intent
 end
 function M.combat_effects(actor) return effects.list(actor) end
+-- The primary enemy remains in the legacy location. Reinforcements are
+-- independent tables, never aliases, so transactional copying and saves stay safe.
+function M.enemies(e)
+ local out={}
+ if e.enemy then out[1]=e.enemy end
+ for _,foe in ipairs(e.reinforcements or {}) do out[#out+1]=foe end
+ return out
+end
+function M.enemy_intent(e,index)
+ local group=M.enemies(e)
+ local foe=group[index or 1]
+ if not foe then return "catch_breath" end
+ -- Later actors also recover after earlier enemy responses.
+ return M.intent(foe,false,4*(index or 1)/(#group+1))
+end
+local function remove_enemy(e,index)
+ if index==1 then e.enemy=table.remove(e.reinforcements or {},1)
+ else table.remove(e.reinforcements,index-1) end
+end
+
 local function copy(v)
  if type(v)~="table" then return v end
  local t={} for k,x in pairs(v) do t[k]=copy(x) end return t
@@ -78,9 +98,9 @@ local function record_conditions(previous,draft)
  if #gained==0 then return end
  table.sort(gained)
  local source=before.state=="combat" and "combat" or before.state=="event" and "event" or "exploration"
- local detail=source=="combat" and before.enemy and before.enemy.id or source=="event" and before.event or nil
+ local detail=source=="combat" and #M.enemies(before)==1 and before.enemy and before.enemy.id or source=="event" and before.event or nil
  if source=="exploration" and after.state=="combat" and after.surprise=="hero_surprised" then
-  source="combat";detail=after.enemy and after.enemy.id
+  source="combat";detail=#M.enemies(after)==1 and after.enemy and after.enemy.id or nil
  end
  after.condition_history=after.condition_history or {}
  for _,key in ipairs(gained) do
@@ -143,7 +163,12 @@ function M.start(p,id,offer_id,provisions)
     local ids={} for id in pairs(d.expedition.layout.nodes) do ids[#ids+1]=id end;table.sort(ids)
     for _,id in ipairs(ids) do
      local tile=d.expedition.layout.nodes[id]
-     if tile.kind=="combat" then tile.enemy_id=rng.choice(enemies.families[offer.biome]) end
+     if tile.kind=="combat" then
+      tile.enemy_id=rng.choice(enemies.families[offer.biome])
+      -- Rare mixed packs at rank F; more common at higher ranks. Persist the
+      -- composition in the graph so approach previews and reloads agree.
+      if rng.chance(math.min(.40,.12+(rank-1)*.05)) then tile.extra_enemy_id=rng.choice(enemies.families[offer.biome]) end
+     end
      if tile.kind=="boss" then tile.enemy_id="boss_"..offer.biome end
     end
     d.company.dungeon_offers=nil
@@ -199,7 +224,7 @@ local function finish(d,c,won,retreated)
   if d.company.selected_character_id==c.id then d.company.selected_character_id=nil end
  end
  e.effects=nil
- if e.enemy then e.enemy.effects=nil end
+ for _,foe in ipairs(M.enemies(e)) do foe.effects=nil end
  e.state=won and "victory" or retreated and "retreat" or "death"
 end
 -- A living hero at zero HP is critical. The state is derived from persisted
@@ -340,40 +365,46 @@ local function turn_state(e)
  end
  return e.turns
 end
-local function complete_turn(e,c,actor,extra)
+local function complete_turn(e,c,actor,extra,acting,round_size)
  local turns=turn_state(e)
  turns[actor]=(turns[actor] or 0)+1
  turns.next=actor=="hero" and "enemy" or "hero"
  if not c.alive or not e.enemy or e.state~="combat" then return end
+ local group=M.enemies(e)
+ local divisor=(round_size or #group)+1
  if actor=="hero" then
   effects.advance(e)
-  if effects.active(e.enemy,"braced") then e.enemy.effects.braced=nil end
+  for _,foe in ipairs(group) do if effects.active(foe,"braced") then foe.effects.braced=nil end end
  end
  local s=stats.calculate(c)
- e.stamina=math.min(s.max_stamina,(e.stamina or s.max_stamina)+math.max(0.5,s.stamina_recovery*.5)+(extra or 0))
- -- Ordinary attacks must consume more than passive recovery over a round.
- e.enemy.stamina=math.min(e.enemy.max_stamina or 50,(e.enemy.stamina or 50)+2+(actor=="enemy" and e.enemy.resting and 8 or 0))
- e.enemy.resting=nil
+ -- Preserve the same passive total over a complete round, regardless of
+ -- the number of enemies. Early kills naturally skip their response recovery.
+ e.stamina=math.min(s.max_stamina,(e.stamina or s.max_stamina)+s.stamina_recovery/divisor+(extra or 0))
+ for _,foe in ipairs(group) do
+  if foe.health>0 then foe.stamina=math.min(foe.max_stamina or 50,(foe.stamina or 50)+4/divisor+(actor=="enemy" and foe==acting and foe.resting and 8 or 0)) end
+  foe.resting=nil
+ end
 end
-local function enemy_turn(d,c,rng,ability,stunned,intent)
+local function enemy_turn(d,c,rng,ability,stunned,intent,foe,round_size)
  local e=d.expedition
+ foe=foe or e.enemy
  local s=stats.calculate(c)
  local received=0
  local enemy_action="none"
- e.enemy.stamina=e.enemy.stamina or 50
+ foe.stamina=foe.stamina or 50
  -- The hero may have destroyed the final arm after the intent was shown.
- if intent=="crush" and not can_crush(e.enemy) then intent="strike" end
+ if intent=="crush" and not can_crush(foe) then intent="strike" end
  local cost=enemy_cost(intent)
- local can_attack=e.enemy.stamina>=cost
- if can_attack and not stunned then e.enemy.stamina=e.enemy.stamina-cost end
+ local can_attack=foe.stamina>=cost
+ if can_attack and not stunned then foe.stamina=foe.stamina-cost end
  if stunned then
   enemy_action="stunned"
  elseif not can_attack or intent=="catch_breath" then
   enemy_action="catch_breath"
-  e.enemy.resting=true
+  foe.resting=true
  elseif intent=="brace" then
   enemy_action="brace"
-  effects.apply(e.enemy,"braced",1)
+  effects.apply(foe,"braced",1)
  elseif rng.chance(math.min(.95,s.dodge/100+(ability.evade or 0))) then
   enemy_action="dodged"
  else
@@ -381,8 +412,8 @@ local function enemy_turn(d,c,rng,ability,stunned,intent)
    local multiplier=intent=="crush" and 1.6 or intent=="frenzy" and 1.8 or intent=="spores" and .7 or 1
    if intent=="spores" and not rng.chance(s.poison_resistance/100) then add_condition(c,"injuries","poisoned") end
    if intent=="hex" then c.survival.mind=math.max(0,c.survival.mind-10);c.survival.stress=math.min(100,c.survival.stress+8) end
-   if intent=="regrow" then e.enemy.health=math.min(e.enemy.max_health or e.enemy.health,e.enemy.health+5) end
-   received=math.max(1,math.floor((e.enemy.attack*multiplier*effects.power(e.enemy)*(1-(penalties(e.enemy)))-math.floor(s.defense/2))*(1-(ability.guard or 0))))
+   if intent=="regrow" then foe.health=math.min(foe.max_health or foe.health,foe.health+5) end
+   received=math.max(1,math.floor((foe.attack*multiplier*effects.power(foe)*(1-(penalties(foe)))-math.floor(s.defense/2))*(1-(ability.guard or 0))))
    if intent=="terror" then c.survival.stress=math.min(100,c.survival.stress+math.ceil(12*(1-s.fear_resistance/100))) end
    if intent=="terror" or intent=="hex" then effects.apply(e,"shaken",2) end
    if intent=="drain" then c.survival.mind=math.max(0,c.survival.mind-6) end
@@ -400,15 +431,15 @@ local function enemy_turn(d,c,rng,ability,stunned,intent)
      if not found then c.injuries[#c.injuries+1]=injury end
     end
    end
-   hurt_hero(d,c,rng,received,e.enemy.id)
+   hurt_hero(d,c,rng,received,foe.id)
   end
  if c.alive then breakdown(c,rng) end
- e.enemy.turn=(e.enemy.turn or 0)+1
+ foe.turn=(foe.turn or 0)+1
  -- Only enemy-owned debuffs age here; brace is consumed by a hero turn.
- if effects.active(e.enemy,"weakened") then
-  local n=e.enemy.effects.weakened-1;e.enemy.effects.weakened=n>0 and n or nil
+ if effects.active(foe,"weakened") then
+  local n=foe.effects.weakened-1;foe.effects.weakened=n>0 and n or nil
  end
- complete_turn(e,c,"enemy")
+ complete_turn(e,c,"enemy",nil,foe,round_size)
  return received,enemy_action
 end
 function M.take_loot(p)
@@ -539,10 +570,22 @@ function M.advance(p)
   end
   local tile=e.layout.nodes[next_id]
   if tile.kind=="combat" or tile.kind=="boss" then
-   e.state="combat";e.effects=nil;local biome=biomes.biomes[e.biome or "crypt"];e.enemy={id=tile.enemy_id or rng.choice(enemies.families[e.biome or "crypt"]),health=12+math.floor(e.room/3)+((e.layout.rank or 1)-1)*5+biome.health,attack=5+math.floor(e.room/6)+((e.layout.rank or 1)-1)*2+biome.attack};e.combat_log=nil;e.refused_action=nil
-   if tile.kind=="boss" then e.enemy.boss=true;e.enemy.id="boss_"..(e.biome or "crypt");e.enemy.health=e.enemy.health*2;e.enemy.attack=e.enemy.attack+3 end
-   e.enemy.max_health=e.enemy.health;e.cooldowns={}
-   anatomy(e.enemy,rng,e.layout and e.layout.rank or 1)
+   e.state="combat";e.effects=nil;e.reinforcements={};e.combat_log=nil;e.refused_action=nil
+   local biome=biomes.biomes[e.biome or "crypt"]
+   local grouped=tile.kind=="combat" and tile.extra_enemy_id~=nil
+   local function create_enemy(id,boss,slot)
+    local hp=12+math.floor(e.room/3)+((e.layout.rank or 1)-1)*5+biome.health
+    local attack=5+math.floor(e.room/6)+((e.layout.rank or 1)-1)*2+biome.attack
+    if grouped then hp=math.max(5,math.floor(hp*.75));attack=math.max(2,math.floor(attack*.75)) end
+    if boss then hp=hp*2;attack=attack+3 end
+    local foe={id=id,health=hp,max_health=hp,attack=attack,boss=boss or nil,slot=slot}
+    anatomy(foe,rng,e.layout and e.layout.rank or 1)
+    return foe
+   end
+   local boss=tile.kind=="boss"
+   e.enemy=create_enemy(boss and ("boss_"..(e.biome or "crypt")) or tile.enemy_id or rng.choice(enemies.families[e.biome or "crypt"]),boss,1)
+   if grouped then e.reinforcements[1]=create_enemy(tile.extra_enemy_id,false,2) end
+   e.cooldowns={}
    local st=stats.calculate(c)
    local hero=M.stealth_chance(c,e.torch,tile.awareness)
    local foe=math.max(0,math.min(100-hero,({5,10,20,35,50})[light]+10-st.attributes.perception))
@@ -550,11 +593,19 @@ function M.advance(p)
    local roll=rng.integer(1,100)
    e.surprise=roll<=hero and "enemy_surprised" or roll<=hero+foe and "hero_surprised" or "normal"
    e.stamina=math.floor(st.max_stamina*(e.surprise=="enemy_surprised" and 1 or e.surprise=="hero_surprised" and .25 or .65))
-   e.enemy.max_stamina=50;e.enemy.stamina=math.floor(50*(e.surprise=="hero_surprised" and 1 or e.surprise=="enemy_surprised" and .25 or .65))
+   local group=M.enemies(e)
+   for _,target in ipairs(group) do
+    target.max_stamina=50;target.stamina=math.floor(50*(e.surprise=="hero_surprised" and 1 or e.surprise=="enemy_surprised" and .25 or .65))
+   end
    e.turns={next=e.surprise=="hero_surprised" and "enemy" or "hero",hero=0,enemy=0}
    if e.surprise=="hero_surprised" then
-    local received,action=enemy_turn(d,c,rng,{},false,M.intent(e.enemy,true))
-    e.combat_log={skill="opening_enemy",damage=0,received=received,enemy_action=action}
+    local total,action,responses=0,"none",{}
+    for _,target in ipairs(group) do
+     if not c.alive then break end
+     local received,outcome=enemy_turn(d,c,rng,{},false,M.intent(target,true),target,#group)
+     total=total+received;action=outcome;responses[#responses+1]={slot=target.slot,id=target.id,action=outcome,received=received}
+    end
+    e.combat_log={skill="opening_enemy",damage=0,received=total,enemy_action=action,responses=responses}
    end
   elseif tile.kind~="empty" then
    e.event=tile.kind;e.state="event"
@@ -663,10 +714,10 @@ abilities.catch_breath={}
 abilities.flee={}
 -- Provisional solo-combat escape balance. Wounds and hunger affect calculated
 -- speed; the enemy's agility and boss status make escape harder.
-function M.flee_chance(c,enemy)
+function M.flee_chance(c,enemy,group_size)
  local st=stats.calculate(c)
  local _,dodge_penalty=penalties(enemy)
- return math.max(.15,math.min(.85,.35+st.speed*.025+dodge_penalty*.35-(enemies.definition(enemy.id).dodge or 0)*.5-(enemy.boss and .18 or 0)))
+ return math.max(.15,math.min(.85,.35+st.speed*.025+dodge_penalty*.35-(enemies.definition(enemy.id).dodge or 0)*.5-(enemy.boss and .18 or 0)-math.max(0,(group_size or 1)-1)*.12))
 end
 function M.retreat(p)
  local e=p.expedition
@@ -712,12 +763,16 @@ function M.action_status(c,e,skill)
  if supply and ((e.supplies or {})[supply] or 0)<1 then return false,"error.not_enough_supplies" end
  return true
 end
-function M.attack(p,part,skill)
+function M.attack(p,part,skill,target_index)
  return change(p,function(d)
   local e=d.expedition
   local c=M.character(d)
   if not e or not c or e.state~="combat" then return false,"error.action_unavailable" end
-  local body=anatomy(e.enemy)
+  local group=M.enemies(e)
+  local index=target_index or 1
+  local target=group[index]
+  if not target then return false,"error.action_unavailable" end
+  local body=anatomy(target)
   if not body[part] or body[part]<=0 then return false,"error.action_unavailable" end
   local allowed,reason=M.action_status(c,e,skill)
   if not allowed then return false,reason end
@@ -746,18 +801,19 @@ function M.attack(p,part,skill)
   local s=stats.calculate(c)
   local level=(c.skill_levels or {})[skill] or 1
   local scale=1+(level-1)*.25
-  if skill=="flee" and rng.chance(M.flee_chance(c,e.enemy)) then
+  if skill=="flee" and rng.chance(M.flee_chance(c,e.enemy,#group)) then
    e.combat_log={skill="flee",damage=0,received=0,enemy_action="none"}
-   complete_turn(e,c,"hero")
-   e.enemy=nil;e.cooldowns={};e.effects=nil;e.refused_action=nil
+   complete_turn(e,c,"hero",nil,nil,#group)
+   e.enemy=nil;e.reinforcements=nil;e.cooldowns={};e.effects=nil;e.refused_action=nil
    d.rng_state=rng.get_state()
    finish(d,c,false,true)
    return true
   end
   local damage=0
-  local enemy_def=enemies.definition(e.enemy.id)
-  local _,dodge_penalty=penalties(e.enemy)
-  local intent=M.intent(e.enemy)
+  local enemy_def=enemies.definition(target.id)
+  local _,dodge_penalty=penalties(target)
+  local intents={}
+  for i,foe in ipairs(group) do intents[foe]=M.enemy_intent(e,i) end
   local enemy_action="none"
   local stunned=false
   local hit,critical,poison_damage=false,false,0
@@ -769,34 +825,55 @@ function M.attack(p,part,skill)
     local power=ability.magic and s.magic_attack or s.attack
     damage=math.max(1,math.floor(power*ability.power*scale*(part=="head" and 1.6 or 1)*.55))
     if not ability.magic then damage=math.max(1,damage-(enemy_def.armor or 0)) end
-    damage=math.max(1,math.floor(damage*enemies.resistance(e.enemy.id,ability.magic and "magic" or "physical")))
+    damage=math.max(1,math.floor(damage*enemies.resistance(target.id,ability.magic and "magic" or "physical")))
     if rng.chance(s.critical_chance/100) then critical=true;damage=math.floor(damage*1.5) end
-    damage=math.max(1,math.floor(damage*effects.damage_taken(e.enemy)))
-    if skill=="shield_bash" then effects.apply(e.enemy,"weakened",2) end
-    if ability.poison and rng.chance(1-enemies.resistance(e.enemy.id,"poison")) then e.enemy.poison=3;e.enemy.poison_damage=math.ceil(ability.poison*scale) end
-    stunned=ability.stun and rng.chance(ability.stun*(1-enemies.resistance(e.enemy.id,"stun"))) or false
+    damage=math.max(1,math.floor(damage*effects.damage_taken(target)))
+    if skill=="shield_bash" then effects.apply(target,"weakened",2) end
+    if ability.poison and rng.chance(1-enemies.resistance(target.id,"poison")) then target.poison=3;target.poison_damage=math.ceil(ability.poison*scale) end
+    stunned=ability.stun and rng.chance(ability.stun*(1-enemies.resistance(target.id,"stun"))) or false
     body[part]=math.max(0,body[part]-damage)
-    if body[part]==0 and (part=="torso" or part=="head" and enemies.anatomy(e.enemy.id).head_fatal) then damage=math.max(damage,e.enemy.health) end
+    if body[part]==0 and (part=="torso" or part=="head" and enemies.anatomy(target.id).head_fatal) then damage=math.max(damage,target.health) end
    end
   end
-  if e.enemy.poison and e.enemy.poison>0 then
-   poison_damage=e.enemy.poison_damage or 3;damage=damage+poison_damage;e.enemy.poison=e.enemy.poison-1
+  target.health=target.health-damage
+  local defeated,poison_total,other_damage={},0,0
+  for _,foe in ipairs(group) do
+   if foe.poison and foe.poison>0 and foe.health>0 then
+    local amount=foe.poison_damage or 3;foe.health=foe.health-amount;foe.poison=foe.poison-1
+    poison_total=poison_total+amount
+    if foe==target then damage=damage+amount else other_damage=other_damage+amount end
+   end
+   if foe.health<=0 then defeated[#defeated+1]=foe.slot or 1 end
   end
-  e.enemy.health=e.enemy.health-damage
-  local received=0
-  if e.enemy.health<=0 then
-   complete_turn(e,c,"hero",skill=="catch_breath" and 8 or 0)
-   if e.enemy.boss or rng.chance(.35) then drop(e,rng,e.enemy.boss) end
-   if e.enemy.boss then e.boss_defeated=true;e.gold=e.gold+35;e.xp=e.xp+50 end
-   e.state="explore";e.enemy=nil;e.cooldowns={};e.effects=nil;e.gold=e.gold+12;e.xp=e.xp+25
-   d.statistics.enemies_killed=(d.statistics.enemies_killed or 0)+1
+  poison_damage=poison_total
+  complete_turn(e,c,"hero",skill=="catch_breath" and 8 or 0,nil,#group)
+  local boss_killed=false
+  for i=#group,1,-1 do
+   local foe=group[i]
+   if foe.health<=0 then
+    if foe.boss then e.boss_defeated=true;boss_killed=true;e.gold=e.gold+35;e.xp=e.xp+50 end
+    e.gold=e.gold+12;e.xp=e.xp+25
+    d.statistics.enemies_killed=(d.statistics.enemies_killed or 0)+1
+    remove_enemy(e,i)
+   end
+  end
+  local received,responses=0,{}
+  if not e.enemy then
+   -- One encounter reward roll avoids a queue of inaccessible items while
+   -- foes remain alive; individual kills still award gold and XP.
+   if boss_killed or rng.chance(.35) then drop(e,rng,boss_killed) end
+   e.state="explore";e.reinforcements=nil;e.cooldowns={};e.effects=nil
    if c.alive then breakdown(c,rng) end
   else
-   complete_turn(e,c,"hero",skill=="catch_breath" and 8 or 0)
    if skill=="meditate" then effects.apply(e,"focused",2) end
-   received,enemy_action=enemy_turn(d,c,rng,ability,stunned,intent)
+   for _,foe in ipairs(M.enemies(e)) do
+    if not c.alive then break end
+    local value,action=enemy_turn(d,c,rng,ability,foe==target and stunned,intents[foe],foe,#group)
+    received=received+value;enemy_action=action
+    responses[#responses+1]={slot=foe.slot or 1,id=foe.id,action=action,received=value}
+   end
   end
-  e.combat_log={skill=skill,damage=damage,received=received,enemy_action=enemy_action,hit=ability.power and hit or nil,missed=ability.power and not hit or nil,critical=critical,poison_damage=poison_damage}
+  e.combat_log={skill=skill,damage=damage+other_damage,target_damage=damage,received=received,enemy_action=enemy_action,hit=ability.power and hit or nil,missed=ability.power and not hit or nil,critical=critical,poison_damage=poison_damage,target_slot=target.slot or 1,defeated=defeated,responses=responses}
   d.rng_state=rng.get_state()
   return true
  end)

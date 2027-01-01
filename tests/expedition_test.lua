@@ -308,6 +308,73 @@ function M.run()
   assert(not expedition.take_loot(overflow) and overflow.expedition.pending_loot and expedition.load(overflow.expedition)==15)
   save.save=function()return true end
   assert(expedition.take_loot(overflow) and not overflow.expedition.pending_loot and expedition.load(overflow.expedition)==16)
+  -- A real mixed encounter has two independent enemies and a single hero
+  -- decision per round. A full round retains the solo passive recovery budget.
+  local mixed=combat();local me=mixed.expedition
+  me.enemy.slot=1;me.enemy.stamina=30
+  me.reinforcements={{id="cave_bat",slot=2,health=1000,max_health=1000,attack=1,stamina=30,max_stamina=50,turn=0}}
+  local expected_recovery=stats.calculate(mixed.company.roster[1]).stamina_recovery
+  assert(#expedition.enemies(me)==2 and expedition.enemy_intent(me,2)=="strike")
+  assert(not expedition.attack(mixed,"torso","catch_breath",3))
+  local old_rng=mixed.rng_state
+  save.save=function()return false end
+  assert(not expedition.attack(mixed,"torso","catch_breath",2) and mixed.rng_state==old_rng and me.enemy.turn==0 and me.reinforcements[1].turn==0)
+  save.save=function()return true end
+  assert(expedition.attack(mixed,"torso","catch_breath",2))
+  me=mixed.expedition
+  assert(me.turns.hero==1 and me.turns.enemy==2 and me.turns.next=="hero")
+  assert(me.enemy.turn==1 and me.reinforcements[1].turn==1 and #me.combat_log.responses==2)
+  assert(math.abs(me.stamina-(expected_recovery+8))<.001)
+  assert(math.abs(me.enemy.stamina-22)<.001 and math.abs(me.reinforcements[1].stamina-22)<.001)
+  assert(me.combat_log.responses[1].slot==1 and me.combat_log.responses[2].slot==2)
+  -- Target another enemy, leave the first untouched and do not complete the tile.
+  me.reinforcements[1].health=1;me.stamina=40;mixed.rng_state=1
+  assert(expedition.attack(mixed,"torso","slash",2))
+  me=mixed.expedition
+  assert(me.state=="combat" and #expedition.enemies(me)==1 and me.enemy.slot==1 and me.enemy.health==1000)
+  assert(me.combat_log.target_slot==2 and me.combat_log.defeated[1]==2 and #me.combat_log.responses==1)
+  assert(mixed.statistics.enemies_killed==1 and not me.pending_loot)
+  me.enemy.health=1;me.stamina=40;mixed.rng_state=1
+  assert(expedition.attack(mixed,"torso","slash",1) and mixed.expedition.state=="explore")
+  assert(mixed.statistics.enemies_killed==2 and not mixed.expedition.enemy and not mixed.expedition.reinforcements)
+  -- Killing the primary promotes the survivor without copying its state or
+  -- renumbering its stable encounter slot. Poison ticks on all living foes.
+  mixed=combat();me=mixed.expedition;me.enemy.slot=1;me.enemy.health=1;me.enemy.poison=1;me.enemy.poison_damage=3
+  me.reinforcements={{id="cave_bat",slot=2,health=100,max_health=100,attack=1,turn=2,stamina=30,poison=2,poison_damage=4}}
+  assert(expedition.attack(mixed,"torso","catch_breath"))
+  me=mixed.expedition;assert(me.enemy.slot==2 and me.enemy.health==96 and me.enemy.poison==1 and me.enemy.turn==3)
+  assert(me.combat_log.poison_damage==7 and me.combat_log.damage==7 and me.combat_log.target_damage==3)
+  assert(me.combat_log.defeated[1]==1 and #me.combat_log.responses==1)
+  -- The generator persists second foe IDs and opening surprise gives each
+  -- surviving foe one actual response before the first hero decision.
+  local ambush_group=false
+  for seed=1,80 do
+   local q=profile();assert(expedition.start(q,"hero",1,{}));q.rng_state=seed*10000
+   q.expedition.layout={rank=1,nodes={a={next="b"},b={kind="combat",enemy_id="restless_dead",extra_enemy_id="crypt_guardian",next="c"},c={kind="exit"}}}
+   q.expedition.node="a";q.expedition.torch=0
+   assert(expedition.advance(q))
+   assert(#expedition.enemies(q.expedition)==2)
+   if q.expedition.surprise=="hero_surprised" then
+    assert(q.expedition.turns.hero==0 and q.expedition.turns.enemy==2 and #q.expedition.combat_log.responses==2)
+    ambush_group=true;break
+   end
+  end
+  assert(ambush_group)
+  -- A fatal first enemy response must not execute the next attacker or
+  -- produce another graveyard entry. The result remains separate from loot.
+  local fatal_group=false
+  for seed=1,40 do
+   mixed=combat();me=mixed.expedition;me.enemy.slot=1;me.enemy.attack=200
+   me.reinforcements={{id="cave_bat",slot=2,health=100,max_health=100,attack=200,turn=0,stamina=50}}
+   mixed.company.roster[1].survival.health=0;mixed.company.roster[1].attributes.agility=1;mixed.rng_state=seed*10000
+   assert(expedition.attack(mixed,"torso","catch_breath"))
+   if mixed.expedition.state=="death" and #mixed.expedition.combat_log.responses==1 then
+    assert(mixed.expedition.reinforcements[1].turn==0 and #mixed.company.memorial==1 and mixed.statistics.characters_lost==1)
+    fatal_group=true;break
+   end
+  end
+  assert(fatal_group)
+
   -- New condition history is recorded once, with encounter context, only
   -- after a successful save. A failed write must not leak an acquired injury.
   local history=profile()

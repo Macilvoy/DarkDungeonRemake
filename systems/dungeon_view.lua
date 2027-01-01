@@ -23,7 +23,7 @@ function M.visible(e)
         local tile=nodes[id]
         if not tile or seen[id] then break end
         seen[id]=true
-        result[#result+1]={distance=i,kind=tile.kind,enemy_id=tile.enemy_id,id=id}
+        result[#result+1]={distance=i,kind=tile.kind,enemy_id=tile.enemy_id,extra_enemy_id=tile.extra_enemy_id,id=id}
         if barrier(tile.kind) then break end
         id=tile.next
     end
@@ -45,6 +45,11 @@ function M.scene(e,progress)
             local enemy=tile.kind=="combat" or tile.kind=="boss"
             if enemy or props[tile.kind] then
                 data.objects[#data.objects+1]={id=tile.id,z=z,kind=tile.kind,enemy=enemy,frame=enemy and M.enemy_frame(tile.enemy_id or (tile.kind=="boss" and "boss_"..data.biome)) or tile.kind,distance=tile.distance,boss=tile.kind=="boss"}
+                if enemy and tile.extra_enemy_id and light>0 then
+                    data.objects[#data.objects].offset=-.45
+                    data.objects[#data.objects].scale=.72
+                    data.objects[#data.objects+1]={id=tile.id..":second",z=z+.35,kind=tile.kind,enemy=true,frame=M.enemy_frame(tile.extra_enemy_id),distance=tile.distance,offset=.45,scale=.72}
+                end
             end
             if barrier(tile.kind) then
                 data.end_z=z+.72;data.terminal=tile.kind;break

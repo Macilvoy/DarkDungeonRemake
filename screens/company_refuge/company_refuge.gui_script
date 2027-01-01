@@ -188,9 +188,9 @@ local function position_object(record,object,data)
         gui.set_size(record.eye2,vmath.vector3(size,size*.65,0))
         return
     end
-    local p=dungeon_view.project(z,object.boss and 1.22 or 1)
+    local p=dungeon_view.project(z,object.scale or (object.boss and 1.22 or 1))
     local shade=dungeon_view.object_shade(data,z)
-    gui.set_position(record.node,vmath.vector3(p.x-dungeon_view.x,p.y-dungeon_view.y,0))
+    gui.set_position(record.node,vmath.vector3(p.x-dungeon_view.x+(object.offset or 0)*p.scale,p.y-dungeon_view.y,0))
     gui.set_size(record.node,vmath.vector3(p.width,p.height,0))
     gui.set_color(record.node,vmath.vector4(shade,shade*.89,shade*.77,1))
 end
@@ -208,13 +208,30 @@ local function scene_node(self,e,c)
     local current=self.expedition_scene
     if e.state=="combat" then
         local light=.58+.42*data.light/100
-        local foe_h=e.enemy.boss and 570 or 500
-        current.enemy=sprite_node(self,clip,v.enemy_frame(e.enemy.id),720,1090,foe_h*.75,foe_h,vmath.vector4(light,light*.91,light*.80,1))
-        current.hero=sprite_node(self,clip,v.hero_frame(c.class),305,980,495,660,vmath.vector4(light,light*.93,light*.85,1))
-        current.hero_origin=vmath.vector3(305-v.x,980-v.y,0)
-        current.enemy_origin=vmath.vector3(720-v.x,1090-v.y,0)
+        local group=expedition.enemies(e)
+        current.by_slot={}
+        for i,foe in ipairs(group) do
+            local x=#group==1 and 720 or 585+(i-1)*295
+            local y=#group==1 and 1090 or 1110
+            local height=#group==1 and (foe.boss and 570 or 500) or 400
+            local selected=i==(self.combat_enemy_index or 1)
+            local shade=selected and light or light*.78
+            local tint=vmath.vector4(shade,shade*.91,shade*.80,1)
+            local sprite=sprite_node(self,clip,v.enemy_frame(foe.id),x,y,height*.75,height,tint)
+            local record={node=sprite,origin=vmath.vector3(x-v.x,y-v.y,0),tint=tint}
+            current.by_slot[foe.slot or i]=record
+            if selected then current.enemy=sprite;current.enemy_origin=record.origin;current.enemy_tint=tint end
+            if #group>1 then
+                local target=i
+                -- Explicit selected marker and per-opponent HP bar, tap sprite to target.
+                expedition_meter(self,x,y-height*.47,220,foe.health,foe.max_health or foe.health,vmath.vector4(.65,.19,.13,1))
+                expedition_label(self,x,y-height*.47-30,selected and L.t("ui.targeted") or L.t("ui.tap_target"),1.8,225)
+                self.buttons[#self.buttons+1]={node=sprite,fn=function() self.combat_enemy_index=target;self.combat_part=nil;render(self) end}
+            end
+        end
+        current.hero=sprite_node(self,clip,v.hero_frame(c.class),#group==1 and 305 or 265,980,#group==1 and 495 or 440,660,vmath.vector4(light,light*.93,light*.85,1))
+        current.hero_origin=vmath.vector3((#group==1 and 305 or 265)-v.x,980-v.y,0)
         current.hero_tint=vmath.vector4(light,light*.93,light*.85,1)
-        current.enemy_tint=vmath.vector4(light,light*.91,light*.80,1)
     else
         -- Painter's order, farthest to nearest. Corridor walls and terminal
         -- planes are already projected by the ray caster; objects behind a
@@ -769,7 +786,10 @@ render=function(self)
         local e=self.profile.expedition
         local c=expedition.character(self.profile)
         if e and c then
-            if e.state~="combat" then self.combat_pack=false end
+            if e.state~="combat" then self.combat_pack=false;self.combat_enemy_index=1 end
+            local group=expedition.enemies(e)
+            self.combat_enemy_index=math.max(1,math.min(#group,self.combat_enemy_index or 1))
+            local selected_enemy=group[self.combat_enemy_index]
             if e.state=="explore" and e.pending_loot then
                 self.pack_open=true;self.status_open=false;self.retreat_confirm=false
             end
@@ -942,23 +962,28 @@ render=function(self)
                     end
                 else
                     box(self,540,1518,960,132,vmath.vector4(.045,.035,.025,.93))
-                    expedition_label(self,540,1550,L.t("enemy."..(e.enemy.id or "crypt_guardian")),2.9,915)
-                    expedition_label(self,290,1491,L.t("ui.hp")..e.enemy.health,2.4,410)
-                    expedition_label(self,780,1491,L.t("intent."..expedition.intent(e.enemy)),2.2,480)
-                    expedition_meter(self,540,1440,950,e.enemy.health,e.enemy.max_health or e.enemy.health,vmath.vector4(.65,.19,.13,1))
-                    expedition_label(self,540,1395,L.t("ui.stamina").." "..(e.enemy.stamina or 50).."/"..(e.enemy.max_stamina or 50),2.1)
+                    local enemy_title=L.t("enemy."..(selected_enemy.id or "crypt_guardian"))
+                    if #group>1 then
+                        expedition_button(self,540,1550,940,54,enemy_title.."  "..self.combat_enemy_index.."/"..#group.."   >",function()
+                            self.combat_enemy_index=self.combat_enemy_index%#group+1;self.combat_part=nil;render(self)
+                        end)
+                    else expedition_label(self,540,1550,enemy_title,2.9,915) end
+                    expedition_label(self,290,1491,L.t("ui.hp")..selected_enemy.health,2.4,410)
+                    expedition_label(self,780,1491,L.t("intent."..expedition.enemy_intent(e,self.combat_enemy_index)),2.2,480)
+                    expedition_meter(self,540,1440,950,selected_enemy.health,selected_enemy.max_health or selected_enemy.health,vmath.vector4(.65,.19,.13,1))
+                    expedition_label(self,540,1395,L.t("ui.stamina").." "..math.floor(selected_enemy.stamina or 50).."/"..(selected_enemy.max_stamina or 50),2.1)
                     local active_effects={}
-                    for _,actor in ipairs({{data=e,label="ui.hero_effect"},{data=e.enemy,label="ui.enemy_effect"}}) do
+                    for _,actor in ipairs({{data=e,label="ui.hero_effect"},{data=selected_enemy,label="ui.enemy_effect"}}) do
                         for _,effect in ipairs(expedition.combat_effects(actor.data)) do
                             active_effects[#active_effects+1]=L.t(actor.label).." "..L.t("combat_effect."..effect.id).." "..effect.turns
                         end
                     end
-                    if (e.enemy.poison or 0)>0 then active_effects[#active_effects+1]=L.t("ui.enemy_effect").." "..L.t("combat_effect.poisoned").." "..e.enemy.poison end
+                    if (selected_enemy.poison or 0)>0 then active_effects[#active_effects+1]=L.t("ui.enemy_effect").." "..L.t("combat_effect.poisoned").." "..selected_enemy.poison end
                     if #active_effects>0 then
                         box(self,540,1350,960,65,vmath.vector4(.045,.035,.025,.92))
                         expedition_label(self,540,1350,table.concat(active_effects," | "),2.05,920)
                     end
-                    local wounds=expedition.wounds(e.enemy)
+                    local wounds=expedition.wounds(selected_enemy)
                     if #wounds>0 then
                         local summary={}
                         for i=1,math.min(4,#wounds) do
@@ -974,6 +999,10 @@ render=function(self)
                         local result=e.refused_action and (L.t("ui.action_refused").." | ") or e.combat_log.skill=="flee" and (L.t("ui.flee_failed").." | ") or e.combat_log.skill=="opening_enemy" and (L.t("surprise.hero_surprised").." | ") or ""
                         local action=e.combat_log.enemy_action
                         local outcome=action and action~="none" and (" | "..L.t("combat_outcome."..action)) or ""
+                        if #(e.combat_log.responses or {})>1 then
+                            local actions={} for _,response in ipairs(e.combat_log.responses) do actions[#actions+1]=L.t("combat_outcome."..response.action) end
+                            outcome=" | "..table.concat(actions," / ")
+                        end
                         local hit=e.combat_log.critical and "critical_hit" or e.combat_log.missed and "miss" or nil
                         if hit then result=result..L.t("combat_outcome."..hit).." | " end
                         if (e.combat_log.poison_damage or 0)>0 then result=result..L.t("combat_effect.poisoned").." +"..e.combat_log.poison_damage.." | " end
@@ -992,7 +1021,7 @@ render=function(self)
                             end) else expedition_label(self,540,280-(i-1)*80,L.t("item."..item).." x0",2.3,900) end
                         end
                     else
-                    local targets=expedition.targets(e.enemy)
+                    local targets=expedition.targets(selected_enemy)
                     local valid=false for _,part in ipairs(targets) do if part==self.combat_part then valid=true end end
                     if not valid then self.combat_part=targets[1] end
                     expedition_button(self,540,305,940,65,L.t("ui.target").." "..L.t("part."..self.combat_part),function()
@@ -1013,7 +1042,7 @@ render=function(self)
                             local strike=skill~="catch_breath" and skill~="guard" and skill~="evade" and skill~="meditate" and skill~="ward"
                             local target=strike and vmath.vector3(365-dungeon_view.x,1045-dungeon_view.y,0) or vmath.vector3(292-dungeon_view.x,965-dungeon_view.y,0)
                             gui.animate(parts.hero,gui.PROP_POSITION,target,gui.EASING_OUTQUAD,.16,0,function()
-                                local ok,err=expedition.attack(self.profile,self.combat_part,skill)
+                                local ok,err=expedition.attack(self.profile,self.combat_part,skill,self.combat_enemy_index)
                                 local result=self.profile.expedition
                                 local log=ok and result.combat_log
                                 local function finish_action()
@@ -1022,19 +1051,31 @@ render=function(self)
                                 end
                                 local function enemy_response()
                                     if not log or log.received<=0 then finish_action();return end
-                                    -- Enemy closes distance for its response, followed by
-                                    -- a hero impact flash. No second simulation call.
-                                    gui.animate(parts.enemy,gui.PROP_POSITION,vmath.vector3(parts.enemy_origin.x-45,parts.enemy_origin.y-38,0),gui.EASING_OUTQUAD,.14,0,function()
-                                        gui.set_position(parts.enemy,parts.enemy_origin)
-                                        gui.set_color(parts.hero,vmath.vector4(1,.35,.27,1))
-                                        gui.animate(parts.hero,gui.PROP_POSITION,parts.hero_origin,gui.EASING_OUTQUAD,.18,0,finish_action)
-                                    end)
+                                    local responses=log.responses or {{slot=1,received=log.received}}
+                                    local cursor=0
+                                    local function next_response()
+                                        cursor=cursor+1
+                                        local response=responses[cursor]
+                                        if not response then finish_action();return end
+                                        local record=parts.by_slot[response.slot]
+                                        if not record or response.received<=0 then next_response();return end
+                                        gui.animate(record.node,gui.PROP_POSITION,vmath.vector3(record.origin.x-45,record.origin.y-38,0),gui.EASING_OUTQUAD,.14,0,function()
+                                            gui.set_position(record.node,record.origin)
+                                            gui.set_color(parts.hero,vmath.vector4(1,.35,.27,1))
+                                            gui.animate(parts.hero,gui.PROP_POSITION,parts.hero_origin,gui.EASING_OUTQUAD,.18,0,function()
+                                                gui.set_color(parts.hero,parts.hero_tint);next_response()
+                                            end)
+                                        end)
+                                    end
+                                    next_response()
                                 end
                                 gui.set_position(parts.hero,parts.hero_origin)
-                                if log and log.damage>0 then
+                                if log and (log.target_damage or log.damage)>0 then
                                     gui.set_color(parts.enemy,vmath.vector4(1,.42,.31,1))
-                                    if result.state=="explore" then
-                                        gui.animate(parts.enemy,gui.PROP_COLOR,vmath.vector4(.55,.18,.12,0),gui.EASING_OUTQUAD,.24,0,finish_action)
+                                    local target_defeated=false
+                                    for _,slot in ipairs(log.defeated or {}) do if slot==log.target_slot then target_defeated=true end end
+                                    if result.state=="explore" or target_defeated then
+                                        gui.animate(parts.enemy,gui.PROP_COLOR,vmath.vector4(.55,.18,.12,0),gui.EASING_OUTQUAD,.24,0,enemy_response)
                                     else
                                         gui.set_position(parts.enemy,vmath.vector3(parts.enemy_origin.x+28,parts.enemy_origin.y+15,0))
                                         gui.animate(parts.enemy,gui.PROP_POSITION,parts.enemy_origin,gui.EASING_OUTQUAD,.18,0,function()
@@ -1067,7 +1108,7 @@ render=function(self)
                     expedition_label(self,540,1035,L.t("ui.retreat_reward_warning"),2.4,900)
                     expedition_label(self,540,980,L.t("ui.retreat_objective_warning"),2.4,900)
                     if e.state=="combat" then
-                        expedition_label(self,540,915,L.t("ui.flee_risk").." "..math.floor(expedition.flee_chance(c,e.enemy)*100).."% | "..L.t("ui.stamina").." "..expedition.stamina_cost(c,"flee"),2.4,900)
+                        expedition_label(self,540,915,L.t("ui.flee_risk").." "..math.floor(expedition.flee_chance(c,e.enemy,#group)*100).."% | "..L.t("ui.stamina").." "..expedition.stamina_cost(c,"flee"),2.4,900)
                     end
                     expedition_button(self,285,815,445,88,L.t("ui.cancel"),function() self.retreat_confirm=false;render(self) end)
                     expedition_button(self,795,815,445,88,L.t(e.state=="combat" and "ui.flee" or "ui.retreat"),function()
