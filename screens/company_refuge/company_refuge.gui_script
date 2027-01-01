@@ -770,6 +770,9 @@ render=function(self)
         local c=expedition.character(self.profile)
         if e and c then
             if e.state~="combat" then self.combat_pack=false end
+            if e.state=="explore" and e.pending_loot then
+                self.pack_open=true;self.status_open=false;self.retreat_confirm=false
+            end
             if e.state~="combat" and e.state~="event" and e.state~="explore" then self.retreat_confirm=false end
             local function snapshot(hero)
                 local seen={}
@@ -885,6 +888,7 @@ render=function(self)
                         or e.loot_notice and (e.loot_notice=="full" and L.t("error.pack_full") or L.t("item."..e.loot_notice))
                     if feedback then expedition_label(self,540,394,feedback,2.4) end
                     if self.pack_open then
+                        if e.pending_loot then self.buttons={} end
                         local entries={}
                         for _,category in ipairs({"supplies","cargo"}) do
                             local ids={} for id,count in pairs(e[category] or {}) do if count>0 then ids[#ids+1]=id end end;table.sort(ids)
@@ -908,10 +912,16 @@ render=function(self)
                         expedition_label(self,540,685,self.pack_page.."/"..pages,2.5,150)
                         expedition_button(self,800,685,330,82,">",function() self.pack_page=math.min(pages,self.pack_page+1);render(self) end)
                         if e.pending_loot then
-                            expedition_button(self,305,270,465,98,L.t("ui.take_loot").." "..L.t("item."..e.pending_loot),function() act(expedition.take_loot(self.profile)) end)
+                            expedition_label(self,540,510,L.t("item."..e.pending_loot),2.8,920)
+                            if expedition.load(e)<expedition.capacity then
+                                expedition_button(self,305,270,465,98,L.t("ui.take_loot"),function() act(expedition.take_loot(self.profile)) end)
+                            else
+                                expedition_label(self,305,270,L.t("error.pack_full"),2.4,440)
+                            end
                             expedition_button(self,775,270,465,98,L.t("ui.leave_loot"),function() act(expedition.leave_loot(self.profile)) end)
+                        else
+                            expedition_button(self,540,145,940,98,L.t("ui.close_pack"),function() self.pack_open=false;render(self) end)
                         end
-                        expedition_button(self,540,145,940,98,L.t("ui.close_pack"),function() self.pack_open=false;render(self) end)
                     else
                         local function advance()
                             if self.animating then return end
