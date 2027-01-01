@@ -465,5 +465,20 @@
   "ui.result_empty": "Nothing recorded",
   "ui.condition_context_combat": "During combat",
   "ui.condition_context_event": "During event",
-  "ui.condition_context_exploration": "During exploration"
+  "ui.condition_context_exploration": "During exploration",
+  "intent.catch_breath": "Recovering stamina",
+  "intent.brace": "Preparing to brace",
+  "combat_outcome.brace": "Enemy braces",
+  "combat_outcome.critical_hit": "Critical hit",
+  "combat_outcome.miss": "Miss",
+  "combat_effect.focused": "Focused",
+  "combat_effect.shaken": "Shaken",
+  "combat_effect.weakened": "Weakened",
+  "combat_effect.braced": "Braced",
+  "combat_effect.poisoned": "Poison",
+  "ui.hero_effect": "Hero:",
+  "ui.enemy_effect": "Enemy:",
+  "error.requires_blade": "Requires sword",
+  "error.requires_dagger": "Requires dagger",
+  "error.requires_staff": "Requires staff"
 }
