@@ -79,7 +79,9 @@ function M.run()
   assert(expedition.advance(p))
   assert(p.expedition.state=="victory")
   survivor=p.company.roster[1]
-  assert(survivor.survival.health==1 and survivor.survival.stress==99)
+  assert(survivor.survival.health==require("systems.stat_calculator").calculate(survivor).max_health and survivor.survival.stress==99)
+  assert(survivor.survival.mind==require("systems.stat_calculator").calculate(survivor).max_mind)
+  assert(p.expedition.stamina==require("systems.stat_calculator").calculate(survivor).max_stamina)
   assert(survivor.survival.hunger==0 and #survivor.injuries==0)
   assert(p.rng_state==exit_rng and p.expedition.torch==exit_light)
   assert(p.company.inventory.ration==19)
@@ -257,7 +259,9 @@ function M.run()
   assert(expedition.retreat(history) and #history.expedition.condition_history==1)
   survivor=history.company.roster[1]
   assert(survivor.survival.hunger==0 and #survivor.injuries==1 and survivor.injuries[1]=="damaged_knee")
-  assert(survivor.survival.health==hp and survivor.survival.mind==mind and survivor.survival.stress==stress)
+  local restored=require("systems.stat_calculator").calculate(survivor)
+  assert(survivor.survival.health==restored.max_health and survivor.survival.mind==restored.max_mind and survivor.survival.stress==stress)
+  assert(history.expedition.stamina==restored.max_stamina)
   -- Extraction is transactional, does not complete objectives, and cannot
   -- silently discard pending loot or grant the same rewards twice.
   local extracted=profile()
