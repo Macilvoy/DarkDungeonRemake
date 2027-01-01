@@ -277,6 +277,11 @@ function M.run()
   assert(tactical.expedition.combat_log.enemy_action=="brace" and tactical.expedition.combat_log.received==0)
   assert(effects.active(tactical.expedition.enemy,"braced") and tactical.expedition.enemy.stamina==38)
   assert(expedition.attack(tactical,"torso","catch_breath") and not effects.active(tactical.expedition.enemy,"braced"))
+  -- Combat feedback is per-action, never inherited from another attack or save.
+  tactical=combat();tactical.expedition.enemy.poison=1;tactical.expedition.enemy.poison_damage=3
+  assert(expedition.attack(tactical,"torso","catch_breath") and tactical.expedition.combat_log.poison_damage==3)
+  assert(expedition.attack(tactical,"torso","catch_breath") and tactical.expedition.combat_log.poison_damage==0)
+  assert(not tactical.expedition.combat_log.hit and not tactical.expedition.combat_log.critical and not tactical.expedition.combat_log.missed)
   -- A successful bash weakens two enemy responses, even when one is stunned.
   tactical=combat();th=tactical.company.roster[1];th.skills={"shield_bash"};tactical.expedition.stamina=40;tactical.rng_state=1
   assert(expedition.attack(tactical,"torso","shield_bash"))

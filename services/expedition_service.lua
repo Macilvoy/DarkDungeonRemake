@@ -760,6 +760,7 @@ function M.attack(p,part,skill)
   local intent=M.intent(e.enemy)
   local enemy_action="none"
   local stunned=false
+  local hit,critical,poison_damage=false,false,0
   if ability.restore then c.survival.mind=math.min(s.max_mind,c.survival.mind+math.floor(ability.restore*scale)) end
   if ability.power then
    local chance=math.min(.98,(part=="head" and .55 or part=="torso" and .9 or .75)*s.accuracy/100+(ability.accuracy or 0)+effects.accuracy(e)-math.max(0,(enemy_def.dodge or 0)-dodge_penalty)+dodge_penalty*.5)

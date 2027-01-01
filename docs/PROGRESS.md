@@ -3,7 +3,7 @@
 ## 2027-01-01 — combat tactics and extraction/inventory hardening
 - Enemy stamina-aware telegraphs, limb-sensitive heavy attacks, and situational defensive brace. Persistent temporary combat effects from meditate, terror/hex, shield bash, and brace. Hit/miss/critical/poison feedback and visible effect turns; advanced skill weapon requirements with starter actions still available unarmed.
 - Cleared stale breakdown and damage notices on extraction; mandatory overflow inventory handles old coin stacks and reopening a saved full pack. Regression tests exercise a real chest drop, disabled Take, discard, save rollback, and separate death result. The previous user-requested HP/Mind/stamina restoration, hunger/bleed/poison reset and reduced stamina recovery remain intact.
-- All eight local regression suites passed with `luatex --luaonly tests/run.lua`. New combat tuning is provisional. Native smoke and device/playtest acceptance are separate; multi-enemy/party turns and town events are not implemented in this slice.
+- All eight local regression suites passed with `luatex --luaonly tests/run.lua`. PR #7 merged as e9f6a9a after Lua 5.1 CI 53062349509 and native smoke 53062349575 passed. New combat tuning is provisional; target-device playtest remains open. Multi-enemy/party turns and town events are not implemented in this slice. A subsequent regression ensures hit/critical/poison feedback is reset per action.
 
 ## 2027-01-01 — projected dungeon and combat visuals
 - Procedural textured first-person corridors for all four biomes; tile-space perspective, depth fog, torch visibility, stop-at-junction/door/exit rules, camera travel and darkness eye markers. Original class-specific rear heroes, enemy/prop sprites, and status icon atlas.
