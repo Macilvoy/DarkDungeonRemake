@@ -1070,7 +1070,8 @@ render=function(self)
                     -- Loot and condition history share a bounded result card.
                     -- Large cargo/condition lists never overlap return controls.
                 end
-                self.result_tab=self.result_tab or (e.state=="death" and "conditions" or "loot")
+                if e.state~="death" then
+                self.result_tab=self.result_tab or "loot"
                 local function show_tab(tab)
                     self.result_tab=tab;self.result_page=1;render(self)
                 end
@@ -1115,11 +1116,13 @@ render=function(self)
                     expedition_label(self,540,365,self.result_page.."/"..pages,2.5,150)
                     expedition_button(self,795,365,330,70,">",function() self.result_page=math.min(pages,self.result_page+1);render(self) end)
                 end
+                end
                 expedition_label(self,540,245,L.t("ui.swipe_up_to_return"),2.2)
             end
         end
     end
     if self.page~="hub" and self.page~="expedition" then label(self,540,45,L.t("ui.swipe_up_to_return"),1.1) end
+    if self.page=="expedition" and self.profile.expedition and self.profile.expedition.state=="death" then self.condition_notice=nil end
     if self.page=="expedition" and self.condition_notice and #self.condition_notice>0 then
         local entry=self.condition_notice[1]
         self.buttons={}
