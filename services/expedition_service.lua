@@ -164,6 +164,10 @@ local function finish(d,c,won,retreated)
     table.remove(c.injuries,i)
    end
   end
+  local restored=stats.calculate(c)
+  c.survival.health=restored.max_health
+  c.survival.mind=restored.max_mind
+  e.stamina=restored.max_stamina
   c.experience=c.experience+e.reward_xp
   if won then d.statistics.expeditions_completed=(d.statistics.expeditions_completed or 0)+1
   else d.statistics.expeditions_retreated=(d.statistics.expeditions_retreated or 0)+1 end
